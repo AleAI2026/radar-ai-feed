@@ -27,7 +27,7 @@
     {"id": "acquired", "nome": "Acquired", "url": "https://feeds.transistor.fm/acquired", "cat": "podcast", "primaria": true},
     {"id": "lex", "nome": "Lex Fridman", "url": "https://lexfridman.com/feed/podcast/", "cat": "podcast", "primaria": true},
     {"id": "stratechery", "nome": "Stratechery", "url": "https://stratechery.com/feed/", "cat": "podcast", "primaria": true},
-    {"id": "gn-bg2", "nome": "Google News", "url": "https://news.google.com/rss/search?q=%22BG2%22+(Gerstner+OR+Gurley)+when:7d&hl=en-US&gl=US&ceid=US:en", "cat": "podcast", "gnews": true},
+    {"id": "bg2", "nome": "BG2 Pod", "url": "https://www.youtube.com/feeds/videos.xml?channel_id=UC-yRDvpR99LUc5l7i7jLzew", "cat": "podcast", "primaria": true},
 
     {"id": "hn", "nome": "Hacker News", "url": "https://hnrss.org/frontpage?points=150", "cat": "social", "filtro": true},
     {"id": "r-stocks", "nome": "r/stocks", "reddit": "stocks", "cat": "social", "filtro": true},
