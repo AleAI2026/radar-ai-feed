@@ -14,8 +14,6 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: feed
@@ -25,11 +23,12 @@ env:
   SITO: https://aleai2026.github.io/radar-ai-feed
 
 jobs:
-  feed:
+  build:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    environment:
-      name: github-pages
+    permissions:
+      contents: read
+      pages: read   # configure-pages legge la configurazione del sito
     steps:
       - uses: actions/checkout@v4
 
@@ -57,4 +56,24 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
-      - uses: actions/deploy-pages@v4
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.primo.outputs.page_url || steps.secondo.outputs.page_url }}
+    steps:
+      - id: primo
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+      - name: Attesa prima del secondo tentativo
+        if: steps.primo.outcome == 'failure'
+        run: sleep 30
+      - id: secondo
+        if: steps.primo.outcome == 'failure'
+        uses: actions/deploy-pages@v4
