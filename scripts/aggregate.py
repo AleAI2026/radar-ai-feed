@@ -12,7 +12,6 @@ import concurrent.futures as cf
 import hashlib
 import html
 import json
-import os
 import re
 import sys
 import time
@@ -136,42 +135,6 @@ def scarica(url: str, headers: dict | None = None) -> bytes:
     return r.content
 
 
-_reddit_token: dict = {}
-
-
-def reddit_token() -> str | None:
-    cid, sec = os.environ.get("REDDIT_CLIENT_ID"), os.environ.get("REDDIT_CLIENT_SECRET")
-    if not (cid and sec):
-        return None
-    if _reddit_token.get("exp", 0) > time.time():
-        return _reddit_token["tok"]
-    r = requests.post("https://www.reddit.com/api/v1/access_token", auth=(cid, sec),
-                      data={"grant_type": "client_credentials"}, headers={"User-Agent": UA}, timeout=TIMEOUT)
-    r.raise_for_status()
-    j = r.json()
-    _reddit_token.update(tok=j["access_token"], exp=time.time() + j.get("expires_in", 3600) - 60)
-    return _reddit_token["tok"]
-
-
-def leggi_reddit(fonte: dict) -> list[dict]:
-    sub = fonte["reddit"]
-    tok = reddit_token()
-    if tok:
-        j = json.loads(scarica(f"https://oauth.reddit.com/r/{sub}/top?t=day&limit=40",
-                               {"Authorization": f"bearer {tok}"}))
-        voci = []
-        for c in j["data"]["children"]:
-            d = c["data"]
-            if d.get("stickied") or d.get("score", 0) < 25:
-                continue
-            voci.append(dict(titolo=d["title"], url="https://www.reddit.com" + d["permalink"],
-                             testo=d.get("selftext", ""), ts=int(d["created_utc"]), fonte_nome=fonte["nome"],
-                             punti=d.get("score", 0), commenti=d.get("num_comments", 0)))
-        return voci
-    # Senza credenziali: feed RSS pubblico (puo' essere bloccato dai server di GitHub).
-    return leggi_rss({**fonte, "url": f"https://www.reddit.com/r/{sub}/top/.rss?t=day&limit=40"})
-
-
 def link_voce(e, d) -> str:
     """Link della voce; i feed podcast spesso non hanno <link> per episodio:
     si ripiega sull'id se e' un URL, poi sul file audio, poi sul sito del feed."""
@@ -214,7 +177,7 @@ def raccogli_fonte(fonte: dict, cfg: dict) -> tuple[str, list[dict], str | None,
     """Restituisce id, voci tenute, errore e un riepilogo per il log
     (voci grezze del feed, data della piu' recente, scarti per motivo)."""
     try:
-        grezze = leggi_reddit(fonte) if fonte.get("reddit") else leggi_rss(fonte)
+        grezze = leggi_rss(fonte)
     except Exception as exc:  # una fonte che cade non deve fermare le altre
         return fonte["id"], [], f"{type(exc).__name__}: {str(exc)[:160]}", {}
     info = dict(grezze=len(grezze), recente=max((v["ts"] for v in grezze), default=None),
@@ -249,8 +212,6 @@ def raccogli_fonte(fonte: dict, cfg: dict) -> tuple[str, list[dict], str | None,
             ts=v["ts"],
             p=1 if primaria else 0,
         )
-        if "punti" in v:
-            voce["r"] = [v["punti"], v["commenti"]]
         out.append(voce)
     return fonte["id"], out, None, info
 
@@ -276,9 +237,6 @@ def fondi(nuove: list[dict], vecchie: list[dict]) -> list[dict]:
     per_id: dict[str, dict] = {}
     for v in tutte:
         if v["id"] in per_id:
-            gia = per_id[v["id"]]
-            if "r" in v:  # aggiorna punteggio Reddit
-                gia["r"] = v["r"]
             continue
         pw = parole(v["t"])
         doppio = None

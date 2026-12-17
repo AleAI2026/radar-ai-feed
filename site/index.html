@@ -91,7 +91,6 @@
   .tk { font-size: 11.5px; font-weight: 600; padding: 1px 7px; border-radius: 6px; background: var(--bg3); color: var(--tx); border: 1px solid var(--line); font-variant-numeric: tabular-nums; }
   .alt { font-size: 12px; color: var(--tx3); }
   .alt a { color: var(--tx2); text-decoration: underline; text-decoration-color: var(--line); }
-  .rd { font-size: 12px; color: var(--c-social); }
 
   .vuoto { text-align: center; color: var(--tx3); padding: 50px 20px; }
   .err { background: rgba(255,122,89,.1); border: 1px solid rgba(255,122,89,.3); color: #ffb7a5; border-radius: var(--r); padding: 10px 12px; font-size: 13px; margin: 8px 0; }
@@ -139,7 +138,7 @@ const CATS = [
   ["builder", "Builder", "var(--c-builder)"], ["leader", "Leader", "var(--c-leader)"],
   ["prodotti", "Prodotti", "var(--c-prodotti)"], ["banche", "Banche", "var(--c-banche)"],
   ["podcast", "Podcast", "var(--c-podcast)"], ["testate", "Testate", "var(--c-testate)"],
-  ["social", "Reddit / HN", "var(--c-social)"],
+  ["social", "Hacker News", "var(--c-social)"],
 ];
 const COL = Object.fromEntries(CATS.map(c => [c[0], c[2]]));
 const NOME = Object.fromEntries(CATS.map(c => [c[0], c[1]]));
@@ -256,13 +255,12 @@ function htmlVoce(v) {
   const col = COL[v.c] || "var(--line)";
   const nuova = v.ts > st.visita && st.visita > 0;
   const alt = v.alt?.length ? `<span class="alt">anche ${v.alt.map(a => `<a href="${esc(urlOk(a[1]))}" target="_blank" rel="noopener">${esc(a[0])}</a>`).join(", ")}</span>` : "";
-  const rd = v.r ? `<span class="rd">▲ ${v.r[0]} · ${v.r[1]} commenti</span>` : "";
   return `<article class="voce${st.lette.has(v.id) ? " letta" : ""}" style="--cc:${col}" data-id="${esc(v.id)}">
     <div class="meta">${nuova ? '<span class="nuovo" title="nuova dall\'ultima visita"></span>' : ""}<span class="cat">${esc(NOME[v.c] || v.c)}</span>
       <span class="fonte${v.p ? " pri" : ""}">${esc(v.f)}</span><span>· ${fa(v.ts)}</span></div>
     <div class="tit"><a class="tl" href="${esc(urlOk(v.u))}" target="_blank" rel="noopener">${esc(v.t)}</a></div>
     ${v.s ? `<div class="snip">${esc(v.s)}</div>` : ""}
-    ${(v.k.length || alt || rd) ? `<div class="riga">${v.k.map(k => `<span class="tk">${esc(k)}</span>`).join("")}${rd}${alt}</div>` : ""}
+    ${(v.k.length || alt) ? `<div class="riga">${v.k.map(k => `<span class="tk">${esc(k)}</span>`).join("")}${alt}</div>` : ""}
   </article>`;
 }
 

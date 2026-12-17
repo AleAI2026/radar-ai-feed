@@ -29,16 +29,7 @@
     {"id": "stratechery", "nome": "Stratechery", "url": "https://stratechery.com/feed/", "cat": "podcast", "primaria": true},
     {"id": "bg2", "nome": "BG2 Pod", "url": "https://www.youtube.com/feeds/videos.xml?channel_id=UC-yRDvpR99LUc5l7i7jLzew", "cat": "podcast", "primaria": true},
 
-    {"id": "hn", "nome": "Hacker News", "url": "https://hnrss.org/frontpage?points=150", "cat": "social", "filtro": true},
-    {"id": "r-stocks", "nome": "r/stocks", "reddit": "stocks", "cat": "social", "filtro": true},
-    {"id": "r-wsb", "nome": "r/wallstreetbets", "reddit": "wallstreetbets", "cat": "social", "filtro": true},
-    {"id": "r-investing", "nome": "r/investing", "reddit": "investing", "cat": "social", "filtro": true},
-    {"id": "r-nvda", "nome": "r/NVDA_Stock", "reddit": "NVDA_Stock", "cat": "social"},
-    {"id": "r-amd", "nome": "r/AMD_Stock", "reddit": "AMD_Stock", "cat": "social"},
-    {"id": "r-singularity", "nome": "r/singularity", "reddit": "singularity", "cat": "social"},
-    {"id": "r-localllama", "nome": "r/LocalLLaMA", "reddit": "LocalLLaMA", "cat": "social"},
-    {"id": "r-openai", "nome": "r/OpenAI", "reddit": "OpenAI", "cat": "social"},
-    {"id": "r-claude", "nome": "r/ClaudeAI", "reddit": "ClaudeAI", "cat": "social"}
+    {"id": "hn", "nome": "Hacker News", "url": "https://hnrss.org/frontpage?points=150", "cat": "social", "filtro": true}
   ],
   "fonti_scartate": ["fool.com", "insidermonkey.com", "benzinga.com", "finviz.com", "coincentral.com", "kucoin.com", "cryptobriefing.com", "longbridge.com", "webull.com", "biztoc.com", "fourweekmba.com", "opentools.ai", "aiweekly.co", "aol.com", "stocktwits.com", "heygotrade.com", "zacks.com", "247wallst.com", "msn.com"],
   "testate_primarie": ["Reuters", "Bloomberg", "CNBC", "Financial Times", "The Wall Street Journal", "WSJ", "The Information", "Axios", "Associated Press", "AP News", "The Verge", "TechCrunch", "Barron's", "MarketWatch", "Yahoo Finance", "The New York Times", "Fortune", "Business Insider", "Semafor", "Nikkei Asia", "The Economist", "Wired", "Ars Technica", "Politico", "Sky News", "BBC", "Il Sole 24 Ore", "Investing.com"]

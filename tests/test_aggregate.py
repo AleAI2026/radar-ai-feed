@@ -81,4 +81,11 @@ assert "rotta" in errori
 voci2 = A.fondi(nuove, json.loads(json.dumps(voci)))
 assert len(voci2) == len(voci), (len(voci2), len(voci))
 assert [v["ts"] for v in voci2] == sorted([v["ts"] for v in voci2], reverse=True)
+# Configurazione reale: niente Reddit, categoria social solo con Hacker News, ogni fonte ha un url.
+reale = json.loads((Path(__file__).resolve().parent.parent / "sources.json").read_text(encoding="utf-8"))
+assert not any("reddit" in f or "reddit.com" in f.get("url", "") for f in reale["fonti"]), "fonte Reddit rimasta"
+assert all(f.get("url", "").startswith("https://") for f in reale["fonti"]), "fonte senza url"
+assert [f["id"] for f in reale["fonti"] if f["cat"] == "social"] == ["hn"]
+assert len({f["id"] for f in reale["fonti"]}) == len(reale["fonti"]), "id duplicati"
+assert not hasattr(A, "leggi_reddit") and not hasattr(A, "reddit_token")
 print("OK", len(voci), "voci")
