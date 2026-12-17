@@ -5,13 +5,14 @@ Feed di notizie su AI e titoli AI: si aggiorna ogni 15 minuti e si scorre come u
 - **Sito:** https://aleai2026.github.io/radar-ai-feed/ (su Android: menu di Chrome → *Aggiungi a schermata Home*)
 - **Fonti:** `sources.json` (blog ufficiali, CNBC, The Verge, TechCrunch, Yahoo Finance, Google News per persone e banche, podcast, Stratechery, Hacker News, Reddit). X è escluso.
 - **Raccolta:** `scripts/aggregate.py`, lanciato da `.github/workflows/feed.yml` ogni 15 minuti. Fonde il feed già pubblicato con le notizie nuove, toglie i doppioni e tiene 7 giorni.
-- **Segnali:** `scripts/curate.py` fa scegliere a Claude i 15 fatti che contano per i titoli, con un riassunto in italiano. Parte solo se c'è il secret `ANTHROPIC_API_KEY`, una volta per fascia oraria: 7, 11, 15, 19 e 23 ora italiana (ora legale e solare gestite in automatico). Dalle 23 alle 7 ripubblica gli ultimi segnali; dal sito si vede a che ora arrivano i prossimi. Il lancio manuale con *Rigenera subito i segnali di Claude* genera a qualsiasi ora.
+- **Segnali:** `scripts/curate.py` fa scegliere a Claude i 15 fatti che contano per i titoli, con un riassunto in italiano. Con il secret `CLAUDE_CODE_OAUTH_TOKEN` usa l'abbonamento Claude tramite Claude Code (`claude -p` non interattivo, senza strumenti); altrimenti, con `ANTHROPIC_API_KEY`, chiama l'API; senza nessuno dei due salta. Genera una volta per fascia oraria: 7, 11, 15, 19 e 23 ora italiana (ora legale e solare gestite in automatico). Dalle 23 alle 7 ripubblica gli ultimi segnali; dal sito si vede a che ora arrivano i prossimi. Il lancio manuale con *Rigenera subito i segnali di Claude* genera a qualsiasi ora.
 
 ## Secret facoltativi (Settings → Secrets and variables → Actions)
 
 | Secret | A cosa serve |
 |---|---|
-| `ANTHROPIC_API_KEY` | Attiva i segnali di Claude (chiave da console.anthropic.com, fatturata a consumo a parte rispetto al piano Max) |
+| `CLAUDE_CODE_OAUTH_TOKEN` | Attiva i segnali di Claude sull'abbonamento (Max/Pro). Si crea con `claude setup-token` sul proprio computer. Ha la precedenza sulla chiave API. I segnali consumano i limiti d'uso dell'abbonamento |
+| `ANTHROPIC_API_KEY` | Alternativa al token: segnali tramite API (chiave da console.anthropic.com, fatturata a consumo a parte rispetto all'abbonamento) |
 | `REDDIT_CLIENT_ID`, `REDDIT_CLIENT_SECRET` | Lettura stabile di Reddit (app di tipo *script* su reddit.com/prefs/apps). Senza, Reddit spesso blocca i server di GitHub |
 
 ## Variabili

@@ -1,6 +1,7 @@
 """Segnali del giorno scelti da Claude sul feed raccolto.
 
-Gira solo se il secret ANTHROPIC_API_KEY esiste, e genera al massimo una volta per
+Usa Claude Code con l'abbonamento se c'e' CLAUDE_CODE_OAUTH_TOKEN, altrimenti l'API
+con ANTHROPIC_API_KEY; senza nessuno dei due salta. Genera al massimo una volta per
 fascia oraria (RADAR_FASCE_SEGNALI, ore italiane). Una fascia va dalla sua ora alla
 fascia successiva; l'ultima finisce a mezzanotte, e prima della prima fascia non si
 genera. Fuori dai casi di generazione ripubblica l'ultimo segnali.json; RADAR_FORZA=1
@@ -10,7 +11,9 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
 import sys
+import tempfile
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -70,10 +73,43 @@ def data_agg(dati: dict) -> datetime:
     return datetime.fromisoformat(dati["agg"].replace("Z", "+00:00"))
 
 
+def chiedi_api(righe: str, chiave: str) -> str:
+    r = requests.post(
+        "https://api.anthropic.com/v1/messages",
+        headers={"x-api-key": chiave, "anthropic-version": "2023-06-01", "content-type": "application/json"},
+        json={"model": MODELLO, "max_tokens": 4000, "system": ISTRUZIONI,
+              "messages": [{"role": "user", "content": righe}]},
+        timeout=180,
+    )
+    r.raise_for_status()
+    return "".join(b.get("text", "") for b in r.json()["content"])
+
+
+def chiedi_claude_code(righe: str) -> str:
+    """claude -p non interattivo, senza strumenti ne' MCP, autenticato con l'abbonamento."""
+    env = {k: v for k, v in os.environ.items() if k != "ANTHROPIC_API_KEY"}  # altrimenti prevarrebbe sul token
+    with tempfile.TemporaryDirectory() as vuota:  # niente CLAUDE.md o impostazioni del repository
+        p = subprocess.run(
+            ["claude", "-p", "--system-prompt", ISTRUZIONI, "--tools", "", "--strict-mcp-config",
+             "--no-session-persistence", "--output-format", "json", "--model", MODELLO],
+            input=righe, capture_output=True, text=True, timeout=300, cwd=vuota, env=env)
+    try:
+        esito = json.loads(p.stdout)
+    except ValueError:
+        raise RuntimeError(f"claude uscito con {p.returncode}: {(p.stderr or p.stdout)[:300]}") from None
+    if p.returncode != 0 or esito.get("is_error"):
+        raise RuntimeError(f"claude: {str(esito.get('result') or esito)[:300]}")
+    print(f"segnali: claude -p in {esito.get('duration_ms', 0) / 1000:.0f} s, {esito.get('num_turns', '?')} turni")
+    return esito["result"]
+
+
 def main() -> int:
-    chiave = os.environ.get("ANTHROPIC_API_KEY")
-    if not chiave:
-        print("segnali: nessuna ANTHROPIC_API_KEY, salto")
+    if os.environ.get("CLAUDE_CODE_OAUTH_TOKEN"):
+        via, chiave = "claude-code", None
+    elif os.environ.get("ANTHROPIC_API_KEY"):
+        via, chiave = "api", os.environ["ANTHROPIC_API_KEY"]
+    else:
+        print("segnali: ne' CLAUDE_CODE_OAUTH_TOKEN ne' ANTHROPIC_API_KEY, salto")
         return 0
     feed_p, out_p = ROOT / "site" / "feed.json", ROOT / "site" / "segnali.json"
     prec_url = os.environ.get("RADAR_SEGNALI_PRECEDENTI")
@@ -109,15 +145,7 @@ def main() -> int:
         for v in voci)
 
     try:
-        r = requests.post(
-            "https://api.anthropic.com/v1/messages",
-            headers={"x-api-key": chiave, "anthropic-version": "2023-06-01", "content-type": "application/json"},
-            json={"model": MODELLO, "max_tokens": 4000, "system": ISTRUZIONI,
-                  "messages": [{"role": "user", "content": righe}]},
-            timeout=180,
-        )
-        r.raise_for_status()
-        testo = "".join(b.get("text", "") for b in r.json()["content"])
+        testo = chiedi_claude_code(righe) if via == "claude-code" else chiedi_api(righe, chiave)
         dati = json.loads(testo[testo.index("{"): testo.rindex("}") + 1])
     except Exception as exc:
         print(f"segnali: errore {type(exc).__name__}: {str(exc)[:200]}", file=sys.stderr)
@@ -137,9 +165,10 @@ def main() -> int:
                             u=v["u"], f=v["f"], ts=v["ts"], t=v["t"]))
     adesso = datetime.now(timezone.utc)
     out = dict(agg=adesso.strftime("%Y-%m-%dT%H:%M:%SZ"), prossimi=prossima_fascia(adesso, fasce),
-               modello=MODELLO, segnali=segnali)
+               modello=MODELLO, via=via, segnali=segnali)
     out_p.write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
-    print(f"segnali: {len(segnali)} scritti con {MODELLO}")
+    scartati = len(dati.get("segnali", [])[:15]) - len(segnali)
+    print(f"segnali: {len(segnali)} scritti con {MODELLO} via {via}, {scartati} con id inventato scartati")
     return 0
 
 

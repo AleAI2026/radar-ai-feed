@@ -48,11 +48,14 @@ jobs:
 
       - name: Segnali di Claude
         env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           RADAR_SEGNALI_PRECEDENTI: ${{ env.SITO }}/segnali.json
           RADAR_FORZA: ${{ inputs.forza_segnali && '1' || '0' }}
           RADAR_FASCE_SEGNALI: "7,11,15,19,23"   # ore italiane in cui generare i segnali
-        run: python scripts/curate.py
+        run: |
+          if [ -n "$CLAUDE_CODE_OAUTH_TOKEN" ]; then npm install -g @anthropic-ai/claude-code; fi
+          python scripts/curate.py
 
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
