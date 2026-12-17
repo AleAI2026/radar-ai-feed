@@ -1,8 +1,10 @@
 """Segnali del giorno scelti da Claude sul feed raccolto.
 
-Gira solo se il secret ANTHROPIC_API_KEY esiste, e al massimo una volta ogni
-INTERVALLO_MIN minuti (legge l'orario dell'ultimo segnali.json pubblicato).
-Scrive site/segnali.json; se qualcosa va storto tiene i segnali precedenti.
+Gira solo se il secret ANTHROPIC_API_KEY esiste, e genera al massimo una volta per
+fascia oraria (RADAR_FASCE_SEGNALI, ore italiane). Una fascia va dalla sua ora alla
+fascia successiva; l'ultima finisce a mezzanotte, e prima della prima fascia non si
+genera. Fuori dai casi di generazione ripubblica l'ultimo segnali.json; RADAR_FORZA=1
+genera a qualsiasi ora. Se qualcosa va storto tiene i segnali precedenti.
 """
 from __future__ import annotations
 
@@ -12,12 +14,13 @@ import sys
 import time
 from datetime import datetime, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import requests
 
 ROOT = Path(__file__).resolve().parent.parent
 MODELLO = os.environ.get("RADAR_MODELLO", "claude-sonnet-5-5")
-INTERVALLO_MIN = int(os.environ.get("RADAR_INTERVALLO_SEGNALI", "60"))
+FUSO = ZoneInfo("Europe/Rome")
 MAX_VOCI_PROMPT = 350
 
 ISTRUZIONI = """Sei l'analista che prepara i segnali di mercato per un consulente C-level esperto di finanza e venture capital.
@@ -32,6 +35,39 @@ Per ognuna scrivi in italiano, tono asciutto, senza consigli di investimento né
 - tk: i ticker toccati (max 3)
 - peso: 1-3 (3 = muove il settore)
 Rispondi SOLO con JSON valido: {"segnali":[{"id":"...","titolo":"...","perche":"...","tk":["..."],"peso":3}]} ordinato per peso e poi per ora."""
+
+
+def leggi_fasce(testo: str) -> list[int]:
+    return sorted({int(h) for h in testo.split(",") if h.strip()})
+
+
+def inizio_fascia(ora: datetime, fasce: list[int]) -> datetime | None:
+    """Inizio (ora italiana) della fascia in cui cade `ora`, None se prima della prima fascia."""
+    loc = ora.astimezone(FUSO)
+    passate = [h for h in fasce if h <= loc.hour]
+    if not passate:
+        return None
+    return loc.replace(hour=passate[-1], minute=0, second=0, microsecond=0)
+
+
+def deve_generare(ora: datetime, ultimi: datetime | None, fasce: list[int], forza: bool = False) -> bool:
+    """Vero se `ora` cade in una fascia e gli ultimi segnali sono di prima del suo inizio."""
+    if forza:
+        return True
+    inizio = inizio_fascia(ora, fasce)
+    if inizio is None:
+        return False
+    return ultimi is None or ultimi < inizio
+
+
+def prossima_fascia(agg: datetime, fasce: list[int]) -> str:
+    """Ora italiana ("HH:00") della prima fascia che inizia dopo `agg`."""
+    h = agg.astimezone(FUSO).hour
+    return f"{next((f for f in fasce if f > h), fasce[0]):02d}:00"
+
+
+def data_agg(dati: dict) -> datetime:
+    return datetime.fromisoformat(dati["agg"].replace("Z", "+00:00"))
 
 
 def main() -> int:
@@ -49,12 +85,18 @@ def main() -> int:
                 precedente = r.json()
         except (requests.RequestException, ValueError):
             precedente = None
-    if precedente:
-        eta = time.time() - datetime.fromisoformat(precedente["agg"].replace("Z", "+00:00")).timestamp()
-        if eta < INTERVALLO_MIN * 60 - 120 and os.environ.get("RADAR_FORZA") != "1":
+    fasce = leggi_fasce(os.environ.get("RADAR_FASCE_SEGNALI", "7,11,15,19,23"))
+    ora = datetime.now(timezone.utc)
+    ultimi = data_agg(precedente) if precedente else None
+    if not deve_generare(ora, ultimi, fasce, os.environ.get("RADAR_FORZA") == "1"):
+        if precedente:
+            precedente["prossimi"] = prossima_fascia(ultimi, fasce)
             out_p.write_text(json.dumps(precedente, ensure_ascii=False), encoding="utf-8")
-            print(f"segnali: ultimi di {int(eta / 60)} min fa, li ripubblico")
-            return 0
+            print(f"segnali: ripubblico quelli delle {ultimi.astimezone(FUSO):%d/%m %H:%M} (ora italiana),"
+                  f" prossimi alle {precedente['prossimi']}")
+        else:
+            print("segnali: fuori fascia e nessun segnale precedente, salto")
+        return 0
 
     feed = json.loads(feed_p.read_text(encoding="utf-8"))
     limite = time.time() - 24 * 3600
@@ -80,6 +122,7 @@ def main() -> int:
     except Exception as exc:
         print(f"segnali: errore {type(exc).__name__}: {str(exc)[:200]}", file=sys.stderr)
         if precedente:
+            precedente["prossimi"] = prossima_fascia(ultimi, fasce)
             out_p.write_text(json.dumps(precedente, ensure_ascii=False), encoding="utf-8")
         return 0
 
@@ -92,7 +135,9 @@ def main() -> int:
         segnali.append(dict(id=v["id"], titolo=str(s.get("titolo", ""))[:80], perche=str(s.get("perche", ""))[:180],
                             tk=[t for t in s.get("tk", []) if isinstance(t, str)][:3], peso=int(s.get("peso", 1)),
                             u=v["u"], f=v["f"], ts=v["ts"], t=v["t"]))
-    out = dict(agg=datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), modello=MODELLO, segnali=segnali)
+    adesso = datetime.now(timezone.utc)
+    out = dict(agg=adesso.strftime("%Y-%m-%dT%H:%M:%SZ"), prossimi=prossima_fascia(adesso, fasce),
+               modello=MODELLO, segnali=segnali)
     out_p.write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
     print(f"segnali: {len(segnali)} scritti con {MODELLO}")
     return 0

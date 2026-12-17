@@ -244,7 +244,7 @@ function disegnaSegnali() {
   const lista = s.segnali.filter(x => !st.tk || x.tk.includes(st.tk));
   const n = st.cat === "segnali" ? lista.length : Math.min(5, lista.length);
   const eta = Math.round((Date.now() - Date.parse(s.agg)) / 60000);
-  box.innerHTML = `<div class="segnali"><div class="seg-h"><b>★ Segnali</b><span>scelti da Claude · ${eta < 1 ? "ora" : eta + " min fa"}</span></div>` +
+  box.innerHTML = `<div class="segnali"><div class="seg-h"><b>★ Segnali</b><span>scelti da Claude · ${eta < 1 ? "ora" : eta + " min fa"}${s.prossimi ? " · prossimi alle " + esc(s.prossimi) : ""}</span></div>` +
     lista.slice(0, n).map(x => `<a class="seg" href="${esc(urlOk(x.u))}" target="_blank" rel="noopener" data-id="${esc(x.id)}">
       <span class="peso">${"●".repeat(Math.max(1, Math.min(3, x.peso)))}</span>
       <div><div class="tt">${esc(x.titolo)}</div><div class="pp">${esc(x.perche)}</div>
