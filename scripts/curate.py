@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -85,8 +86,21 @@ def chiedi_api(righe: str, chiave: str) -> str:
     return "".join(b.get("text", "") for b in r.json()["content"])
 
 
+def installa_claude_code() -> None:
+    """Installa Claude Code solo quando serve, cioe' quando i segnali vanno generati."""
+    if shutil.which("claude"):
+        return
+    t = time.time()
+    p = subprocess.run(["npm", "install", "-g", "--no-fund", "--no-audit", "@anthropic-ai/claude-code"],
+                       capture_output=True, text=True, timeout=300)
+    if p.returncode != 0 or not shutil.which("claude"):
+        raise RuntimeError(f"installazione di Claude Code fallita: {(p.stderr or p.stdout)[-300:]}")
+    print(f"segnali: Claude Code installato in {time.time() - t:.0f} s")
+
+
 def chiedi_claude_code(righe: str) -> str:
     """claude -p non interattivo, senza strumenti ne' MCP, autenticato con l'abbonamento."""
+    installa_claude_code()
     env = {k: v for k, v in os.environ.items() if k != "ANTHROPIC_API_KEY"}  # altrimenti prevarrebbe sul token
     with tempfile.TemporaryDirectory() as vuota:  # niente CLAUDE.md o impostazioni del repository
         p = subprocess.run(

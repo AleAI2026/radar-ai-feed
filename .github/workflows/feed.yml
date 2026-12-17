@@ -53,9 +53,8 @@ jobs:
           RADAR_SEGNALI_PRECEDENTI: ${{ env.SITO }}/segnali.json
           RADAR_FORZA: ${{ inputs.forza_segnali && '1' || '0' }}
           RADAR_FASCE_SEGNALI: "7,11,15,19,23"   # ore italiane in cui generare i segnali
-        run: |
-          if [ -n "$CLAUDE_CODE_OAUTH_TOKEN" ]; then npm install -g @anthropic-ai/claude-code; fi
-          python scripts/curate.py
+        # Con il token, curate.py installa Claude Code solo se i segnali vanno generati.
+        run: python scripts/curate.py
 
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
