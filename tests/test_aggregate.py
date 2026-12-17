@@ -58,7 +58,7 @@ cfg = {
 
 nuove, errori = [], {}
 for f in cfg["fonti"]:
-    fid, voci, err = A.raccogli_fonte(f, cfg)
+    fid, voci, err, _ = A.raccogli_fonte(f, cfg)
     nuove += voci
     if err:
         errori[fid] = err

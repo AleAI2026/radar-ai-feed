@@ -26,6 +26,7 @@ import requests
 ROOT = Path(__file__).resolve().parent.parent
 UA = "Mozilla/5.0 (compatible; RadarAI/1.0; +https://github.com/AleAI2026)"
 GIORNI = 7
+GIORNI_CAT = {"podcast": 30}  # categorie con finestra piu' lunga di GIORNI
 MAX_VOCI = 3000
 TIMEOUT = 20
 
@@ -73,6 +74,10 @@ AI_PAROLE = ["ai", "a.i.", "artificial intelligence", "llm", "gpt", "chatgpt", "
 
 def ora_utc() -> datetime:
     return datetime.now(timezone.utc)
+
+
+def giorni(cat: str) -> int:
+    return GIORNI_CAT.get(cat, GIORNI)
 
 
 def pulisci_testo(s: str, n: int) -> str:
@@ -169,6 +174,8 @@ def leggi_reddit(fonte: dict) -> list[dict]:
 
 def leggi_rss(fonte: dict) -> list[dict]:
     d = feedparser.parse(scarica(fonte["url"]))
+    if not d.entries and d.get("bozo"):
+        raise ValueError(f"nessuna voce, feed non valido: {d.get('bozo_exception')}")
     voci = []
     for e in d.entries[:80]:
         tsrc = e.get("published_parsed") or e.get("updated_parsed")
@@ -189,24 +196,31 @@ def leggi_rss(fonte: dict) -> list[dict]:
     return voci
 
 
-def raccogli_fonte(fonte: dict, cfg: dict) -> tuple[str, list[dict], str | None]:
+def raccogli_fonte(fonte: dict, cfg: dict) -> tuple[str, list[dict], str | None, dict]:
+    """Restituisce id, voci tenute, errore e un riepilogo per il log
+    (voci grezze del feed, data della piu' recente, scarti per motivo)."""
     try:
         grezze = leggi_reddit(fonte) if fonte.get("reddit") else leggi_rss(fonte)
     except Exception as exc:  # una fonte che cade non deve fermare le altre
-        return fonte["id"], [], f"{type(exc).__name__}: {str(exc)[:120]}"
+        return fonte["id"], [], f"{type(exc).__name__}: {str(exc)[:160]}", {}
+    info = dict(grezze=len(grezze), recente=max((v["ts"] for v in grezze), default=None),
+                vecchie=0, scartate=0, filtro=0)
     scartate = tuple(cfg["fonti_scartate"])
     primarie = {s.lower() for s in cfg["testate_primarie"]}
-    limite = ora_utc().timestamp() - GIORNI * 86400
+    limite = ora_utc().timestamp() - giorni(fonte["cat"]) * 86400
     out = []
     for v in grezze:
-        if not v["titolo"] or not v["url"] or v["ts"] < limite or v["ts"] > time.time() + 3600:
+        if not v["titolo"] or not v["url"] or v["ts"] > time.time() + 3600:
+            continue
+        if v["ts"] < limite:
+            info["vecchie"] += 1
             continue
         if v.get("dominio", "").endswith(scartate):
+            info["scartate"] += 1
             continue
         testo = f'{v["titolo"]} {pulisci_testo(v["testo"], 400)}'
-        if fonte.get("filtro") and not e_rilevante(testo):
-            continue
-        if fonte.get("gnews") and not e_rilevante(v["titolo"]):
+        if (fonte.get("filtro") and not e_rilevante(testo)) or (fonte.get("gnews") and not e_rilevante(v["titolo"])):
+            info["filtro"] += 1
             continue
         primaria = bool(fonte.get("primaria")) or v["fonte_nome"].lower() in primarie
         voce = dict(
@@ -223,7 +237,7 @@ def raccogli_fonte(fonte: dict, cfg: dict) -> tuple[str, list[dict], str | None]
         if "punti" in v:
             voce["r"] = [v["punti"], v["commenti"]]
         out.append(voce)
-    return fonte["id"], out, None
+    return fonte["id"], out, None, info
 
 
 def carica_precedente(sorgente: str | None) -> list[dict]:
@@ -240,8 +254,8 @@ def carica_precedente(sorgente: str | None) -> list[dict]:
 def fondi(nuove: list[dict], vecchie: list[dict]) -> list[dict]:
     """Toglie i doppioni: stesso link, oppure titoli quasi uguali entro 36 ore.
     La voce che resta e' la piu' autorevole; le altre testate finiscono in 'alt'."""
-    limite = ora_utc().timestamp() - GIORNI * 86400
-    tutte = sorted([v for v in nuove + vecchie if v["ts"] >= limite],
+    ora = ora_utc().timestamp()
+    tutte = sorted([v for v in nuove + vecchie if v["ts"] >= ora - giorni(v["c"]) * 86400],
                    key=lambda v: (-v.get("p", 0), v["ts"]))
     tenute: list[dict] = []
     per_id: dict[str, dict] = {}
@@ -284,11 +298,12 @@ def main() -> int:
     args = ap.parse_args()
 
     cfg = json.loads((ROOT / "sources.json").read_text(encoding="utf-8"))
-    nuove, stato = [], {}
+    nuove, stato, dettagli = [], {}, {}
     with cf.ThreadPoolExecutor(max_workers=8) as ex:
-        for fid, voci, err in ex.map(lambda f: raccogli_fonte(f, cfg), cfg["fonti"]):
+        for fid, voci, err, info in ex.map(lambda f: raccogli_fonte(f, cfg), cfg["fonti"]):
             nuove += voci
             stato[fid] = err or len(voci)
+            dettagli[fid] = info
     voci = fondi(nuove, carica_precedente(args.precedente))
 
     ok = sum(1 for v in stato.values() if isinstance(v, int))
@@ -298,7 +313,13 @@ def main() -> int:
     Path(args.out).write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"voci={len(voci)} nuove={len(nuove)} fonti_ok={ok}/{len(stato)}")
     for k, v in stato.items():
-        print(f"  {k}: {v}")
+        i = dettagli[k]
+        if not i:
+            print(f"  {k}: {v}")
+            continue
+        rec = datetime.fromtimestamp(i["recente"], timezone.utc).strftime("%Y-%m-%d %H:%M") if i["recente"] else "-"
+        print(f"  {k}: {v} | grezze={i['grezze']} piu_recente={rec} oltre_finestra={i['vecchie']}"
+              f" filtro_ai={i['filtro']} dominio_scartato={i['scartate']}")
     # Se cadono quasi tutte le fonti non pubblichiamo un feed impoverito.
     return 0 if ok >= len(stato) // 3 else 1
 
