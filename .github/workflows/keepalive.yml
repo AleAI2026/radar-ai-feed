@@ -1,0 +1,51 @@
+name: Keepalive
+
+# GitHub disattiva i workflow pianificati dei repository pubblici dopo 60 giorni
+# senza attivita'. "Aggiorna feed" non fa commit: questo workflow, una volta al
+# mese, aggiorna .github/keepalive se l'ultimo commit su main ha piu' di 45 giorni.
+# I push fatti con GITHUB_TOKEN non avviano altri workflow.
+
+on:
+  schedule:
+    - cron: "17 6 1 * *"   # il 1 di ogni mese, 06:17 UTC
+  workflow_dispatch:
+    inputs:
+      forza:
+        description: "Fai il commit anche se l'ultimo ha meno di 45 giorni"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: keepalive
+  cancel-in-progress: false
+
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Commit se main e' fermo da piu' di 45 giorni
+        env:
+          FORZA: ${{ inputs.forza && '1' || '0' }}
+        run: |
+          ultimo=$(git log -1 --format=%ct origin/main 2>/dev/null || git log -1 --format=%ct)
+          giorni=$(( ($(date +%s) - ultimo) / 86400 ))
+          echo "Ultimo commit su main: $(date -u -d @"$ultimo" +%Y-%m-%d), $giorni giorni fa"
+          if [ "$giorni" -le 45 ] && [ "$FORZA" != "1" ]; then
+            echo "Nessun commit necessario"
+            exit 0
+          fi
+          date -u +%Y-%m-%dT%H:%M:%SZ > .github/keepalive
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .github/keepalive
+          git commit -m "keepalive: main fermo da $giorni giorni"
+          git push origin HEAD:main
+          echo "Commit di keepalive fatto"
