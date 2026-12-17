@@ -172,6 +172,20 @@ def leggi_reddit(fonte: dict) -> list[dict]:
     return leggi_rss({**fonte, "url": f"https://www.reddit.com/r/{sub}/top/.rss?t=day&limit=40"})
 
 
+def link_voce(e, d) -> str:
+    """Link della voce; i feed podcast spesso non hanno <link> per episodio:
+    si ripiega sull'id se e' un URL, poi sul file audio, poi sul sito del feed."""
+    if e.get("link"):
+        return e["link"]
+    gid = e.get("id", "")
+    if gid.startswith("http"):
+        return gid
+    for enc in e.get("enclosures", []):
+        if enc.get("href"):
+            return enc["href"]
+    return d.feed.get("link", "")
+
+
 def leggi_rss(fonte: dict) -> list[dict]:
     d = feedparser.parse(scarica(fonte["url"]))
     if not d.entries and d.get("bozo"):
@@ -191,7 +205,7 @@ def leggi_rss(fonte: dict) -> list[dict]:
             dominio = urlsplit(src.get("href", "")).netloc
         else:
             dominio = urlsplit(e.get("link", "")).netloc
-        voci.append(dict(titolo=titolo, url=e.get("link", ""), testo=e.get("summary", ""),
+        voci.append(dict(titolo=titolo, url=link_voce(e, d), testo=e.get("summary", ""),
                          ts=ts, fonte_nome=nome, dominio=dominio.removeprefix("www.")))
     return voci
 
@@ -204,13 +218,14 @@ def raccogli_fonte(fonte: dict, cfg: dict) -> tuple[str, list[dict], str | None,
     except Exception as exc:  # una fonte che cade non deve fermare le altre
         return fonte["id"], [], f"{type(exc).__name__}: {str(exc)[:160]}", {}
     info = dict(grezze=len(grezze), recente=max((v["ts"] for v in grezze), default=None),
-                vecchie=0, scartate=0, filtro=0)
+                vecchie=0, scartate=0, filtro=0, incomplete=0)
     scartate = tuple(cfg["fonti_scartate"])
     primarie = {s.lower() for s in cfg["testate_primarie"]}
     limite = ora_utc().timestamp() - giorni(fonte["cat"]) * 86400
     out = []
     for v in grezze:
         if not v["titolo"] or not v["url"] or v["ts"] > time.time() + 3600:
+            info["incomplete"] += 1
             continue
         if v["ts"] < limite:
             info["vecchie"] += 1
@@ -319,7 +334,7 @@ def main() -> int:
             continue
         rec = datetime.fromtimestamp(i["recente"], timezone.utc).strftime("%Y-%m-%d %H:%M") if i["recente"] else "-"
         print(f"  {k}: {v} | grezze={i['grezze']} piu_recente={rec} oltre_finestra={i['vecchie']}"
-              f" filtro_ai={i['filtro']} dominio_scartato={i['scartate']}")
+              f" filtro_ai={i['filtro']} dominio_scartato={i['scartate']} senza_titolo_o_link={i['incomplete']}")
     # Se cadono quasi tutte le fonti non pubblichiamo un feed impoverito.
     return 0 if ok >= len(stato) // 3 else 1
 
