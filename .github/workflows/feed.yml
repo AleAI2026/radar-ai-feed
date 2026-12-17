@@ -1,0 +1,60 @@
+name: Aggiorna feed
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"   # GitHub puo' ritardare i run di qualche minuto nelle ore di punta
+  workflow_dispatch:
+    inputs:
+      forza_segnali:
+        description: "Rigenera subito i segnali di Claude"
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: feed
+  cancel-in-progress: false
+
+env:
+  SITO: https://aleai2026.github.io/radar-ai-feed
+
+jobs:
+  feed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: Raccolta fonti
+        env:
+          REDDIT_CLIENT_ID: ${{ secrets.REDDIT_CLIENT_ID }}
+          REDDIT_CLIENT_SECRET: ${{ secrets.REDDIT_CLIENT_SECRET }}
+        run: python scripts/aggregate.py --precedente "$SITO/feed.json"
+
+      - name: Segnali di Claude
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          RADAR_SEGNALI_PRECEDENTI: ${{ env.SITO }}/segnali.json
+          RADAR_FORZA: ${{ inputs.forza_segnali && '1' || '0' }}
+        run: python scripts/curate.py
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - uses: actions/deploy-pages@v4

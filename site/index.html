@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0d12">
+<title>Radar AI</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  :root {
+    --bg: #0b0d12; --bg2: #12151c; --bg3: #191d27; --line: #232836;
+    --tx: #e6e8ee; --tx2: #9aa1b2; --tx3: #6b7285;
+    --acc: #7aa2ff;
+    --c-segnali: #f5c451; --c-builder: #7aa2ff; --c-leader: #b892ff; --c-prodotti: #4fd1a5;
+    --c-banche: #ff9f5a; --c-podcast: #ff6fa8; --c-testate: #8fb3c9; --c-social: #ff7a59;
+    --r: 12px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--tx);
+    font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif; }
+  a { color: inherit; text-decoration: none; }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+
+  header { position: sticky; top: 0; z-index: 10; background: rgba(11,13,18,.92);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--line); padding: calc(env(safe-area-inset-top) + 10px) 14px 8px; }
+  .top { display: flex; align-items: center; gap: 10px; }
+  .logo { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 17px; letter-spacing: -.01em; }
+  .pulse { width: 9px; height: 9px; border-radius: 50%; background: var(--c-prodotti); box-shadow: 0 0 0 0 rgba(79,209,165,.6); animation: p 2.4s infinite; }
+  .pulse.vecchio { background: var(--c-banche); animation: none; }
+  @keyframes p { 0% { box-shadow: 0 0 0 0 rgba(79,209,165,.55); } 70% { box-shadow: 0 0 0 9px rgba(79,209,165,0); } 100% { box-shadow: 0 0 0 0 rgba(79,209,165,0); } }
+  .stato { margin-left: auto; font-size: 12px; color: var(--tx2); text-align: right; }
+  .btn-ic { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: var(--bg3); }
+  .btn-ic svg { width: 17px; height: 17px; }
+  .btn-ic.gira svg { animation: g 1s linear infinite; }
+  @keyframes g { to { transform: rotate(360deg); } }
+
+  .cerca { margin-top: 9px; display: flex; gap: 8px; }
+  .cerca input { flex: 1; min-width: 0; background: var(--bg3); border: 1px solid var(--line); color: var(--tx);
+    border-radius: 10px; padding: 8px 11px; font: inherit; outline: none; }
+  .cerca input:focus { border-color: var(--acc); }
+  .sel { background: var(--bg3); border: 1px solid var(--line); border-radius: 10px; color: var(--tx); padding: 0 8px; font: inherit; }
+
+  .chips { display: flex; gap: 6px; overflow-x: auto; padding: 9px 0 1px; scrollbar-width: none; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip { flex: none; padding: 5px 11px; border-radius: 999px; background: var(--bg3); border: 1px solid var(--line);
+    color: var(--tx2); font-size: 13px; white-space: nowrap; display: flex; gap: 6px; align-items: center; }
+  .chip .n { font-size: 11px; color: var(--tx3); font-variant-numeric: tabular-nums; }
+  .chip.on { color: var(--bg); background: var(--chip, var(--acc)); border-color: transparent; font-weight: 600; }
+  .chip.on .n { color: rgba(11,13,18,.65); }
+  .chips.tk .chip { font-size: 12px; padding: 3px 9px; font-variant-numeric: tabular-nums; }
+  .chip.pri.on { background: var(--tx); }
+
+  main { max-width: 760px; margin: 0 auto; padding: 8px 12px calc(env(safe-area-inset-bottom) + 40px); }
+
+  .nuove { position: sticky; top: 8px; z-index: 5; margin: 6px auto; display: none; width: max-content;
+    background: var(--acc); color: #0b0d12; font-weight: 600; font-size: 13px; padding: 7px 14px; border-radius: 999px;
+    box-shadow: 0 6px 20px rgba(0,0,0,.4); }
+
+  .segnali { background: linear-gradient(180deg, rgba(245,196,81,.08), rgba(245,196,81,.02));
+    border: 1px solid rgba(245,196,81,.25); border-radius: var(--r); padding: 12px 12px 4px; margin: 6px 0 14px; }
+  .seg-h { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+  .seg-h b { color: var(--c-segnali); font-size: 13px; letter-spacing: .06em; text-transform: uppercase; }
+  .seg-h span { font-size: 12px; color: var(--tx3); }
+  .seg { display: grid; grid-template-columns: 26px 1fr; gap: 4px 8px; padding: 9px 0; border-top: 1px solid rgba(245,196,81,.12); }
+  .seg:first-of-type { border-top: 0; }
+  .peso { font-size: 11px; color: var(--c-segnali); padding-top: 3px; letter-spacing: -1px; }
+  .seg .tt { font-weight: 600; }
+  .seg .pp { color: var(--tx2); font-size: 13.5px; }
+  .seg .mm { font-size: 12px; color: var(--tx3); display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 2px; }
+  .altri { display: block; text-align: center; font-size: 13px; color: var(--c-segnali); padding: 8px 0; }
+
+  .gruppo { font-size: 12px; font-weight: 600; color: var(--tx3); text-transform: uppercase; letter-spacing: .08em;
+    padding: 14px 2px 6px; }
+  .voce { position: relative; display: block; padding: 11px 12px; margin: 0 0 6px; background: var(--bg2); border: 1px solid var(--line);
+    border-radius: var(--r); border-left: 3px solid var(--cc, var(--line)); }
+  .voce:active { background: var(--bg3); }
+  .tl::after { content: ""; position: absolute; inset: 0; border-radius: var(--r); }
+  .alt a, .tk-f { position: relative; z-index: 1; }
+  .meta { display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--tx3); flex-wrap: wrap; }
+  .cat { color: var(--cc); font-weight: 600; text-transform: uppercase; letter-spacing: .05em; font-size: 10.5px; }
+  .fonte { color: var(--tx2); font-weight: 500; }
+  .fonte.pri::after { content: " ✓"; color: var(--c-prodotti); }
+  .nuovo { width: 6px; height: 6px; border-radius: 50%; background: var(--acc); }
+  .tit { margin-top: 3px; font-weight: 600; font-size: 15.5px; line-height: 1.35; }
+  .voce.letta .tit { color: var(--tx2); font-weight: 500; }
+  .snip { margin-top: 4px; color: var(--tx2); font-size: 13.5px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .riga { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 7px; align-items: center; }
+  .tk { font-size: 11.5px; font-weight: 600; padding: 1px 7px; border-radius: 6px; background: var(--bg3); color: var(--tx); border: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+  .alt { font-size: 12px; color: var(--tx3); }
+  .alt a { color: var(--tx2); text-decoration: underline; text-decoration-color: var(--line); }
+  .rd { font-size: 12px; color: var(--c-social); }
+
+  .vuoto { text-align: center; color: var(--tx3); padding: 50px 20px; }
+  .err { background: rgba(255,122,89,.1); border: 1px solid rgba(255,122,89,.3); color: #ffb7a5; border-radius: var(--r); padding: 10px 12px; font-size: 13px; margin: 8px 0; }
+  #fine { height: 1px; }
+  .piede { text-align: center; font-size: 12px; color: var(--tx3); padding: 20px 0; }
+  @media (min-width: 800px) { .voce:hover { border-color: #2f3647; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <div class="logo"><span class="pulse" id="pulse"></span>Radar AI</div>
+    <div class="stato" id="stato">caricamento…</div>
+    <button class="btn-ic" id="ricarica" aria-label="Aggiorna">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>
+    </button>
+  </div>
+  <div class="cerca">
+    <input id="q" type="search" placeholder="Cerca: Nvidia, capex, Altman…" autocomplete="off">
+    <select class="sel" id="fin" aria-label="Periodo">
+      <option value="6">6 ore</option>
+      <option value="24" selected>24 ore</option>
+      <option value="72">3 giorni</option>
+      <option value="168">7 giorni</option>
+    </select>
+  </div>
+  <div class="chips" id="cats"></div>
+  <div class="chips tk" id="tks"></div>
+</header>
+
+<main>
+  <button class="nuove" id="nuove"></button>
+  <div id="errori"></div>
+  <section id="segnali"></section>
+  <section id="lista"></section>
+  <div id="fine"></div>
+  <div class="piede" id="piede"></div>
+</main>
+
+<script>
+"use strict";
+const CATS = [
+  ["tutto", "Tutto", "var(--acc)"], ["segnali", "★ Segnali", "var(--c-segnali)"],
+  ["builder", "Builder", "var(--c-builder)"], ["leader", "Leader", "var(--c-leader)"],
+  ["prodotti", "Prodotti", "var(--c-prodotti)"], ["banche", "Banche", "var(--c-banche)"],
+  ["podcast", "Podcast", "var(--c-podcast)"], ["testate", "Testate", "var(--c-testate)"],
+  ["social", "Reddit / HN", "var(--c-social)"],
+];
+const COL = Object.fromEntries(CATS.map(c => [c[0], c[2]]));
+const NOME = Object.fromEntries(CATS.map(c => [c[0], c[1]]));
+const PASSO = 40;
+
+const mem = {
+  get(k, d) { try { const v = localStorage.getItem("radar:" + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem("radar:" + k, JSON.stringify(v)); } catch {} },
+};
+const st = {
+  feed: null, seg: null, cat: mem.get("cat", "tutto"), tk: mem.get("tk", null), pri: mem.get("pri", false),
+  ore: mem.get("ore", 24), q: "", mostrati: 0, filtrate: [], inAttesa: null,
+  visita: mem.get("visita", 0), lette: new Set(mem.get("lette", [])),
+};
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const urlOk = u => /^https?:\/\//i.test(u) ? u : "#";
+
+function fa(ts) {
+  const s = Date.now() / 1000 - ts;
+  if (s < 60) return "ora";
+  if (s < 3600) return Math.floor(s / 60) + " min";
+  if (s < 86400) return Math.floor(s / 3600) + " h";
+  return Math.floor(s / 86400) + " g";
+}
+const fmtGiorno = new Intl.DateTimeFormat("it-IT", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Rome" });
+const fmtGiornoChiave = new Intl.DateTimeFormat("it-IT", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: "Europe/Rome" });
+function gruppo(ts) {
+  const ora = Date.now() / 1000;
+  if (ora - ts < 3600) return "Ultima ora";
+  const k = fmtGiornoChiave.format(ts * 1000);
+  if (k === fmtGiornoChiave.format(ora * 1000)) return "Oggi";
+  if (k === fmtGiornoChiave.format((ora - 86400) * 1000)) return "Ieri";
+  return fmtGiorno.format(ts * 1000);
+}
+
+async function carica(silenzioso) {
+  $("ricarica").classList.add("gira");
+  try {
+    const t = Date.now();
+    const [f, s] = await Promise.all([
+      fetch("feed.json?t=" + t, { cache: "no-store" }).then(r => { if (!r.ok) throw new Error("feed " + r.status); return r.json(); }),
+      fetch("segnali.json?t=" + t, { cache: "no-store" }).then(r => r.ok ? r.json() : null).catch(() => null),
+    ]);
+    if (silenzioso && st.feed) {
+      const noti = new Set(st.feed.voci.map(v => v.id));
+      const n = f.voci.filter(v => !noti.has(v.id)).length;
+      st.seg = s;
+      if (n > 0) { st.inAttesa = f; $("nuove").textContent = `↑ ${n} nuove notizie`; $("nuove").style.display = "block"; }
+      else { st.feed.agg = f.agg; st.feed.fonti_ok = f.fonti_ok; }
+      stato();
+      if (st.cat === "segnali" || st.cat === "tutto") disegnaSegnali();
+    } else {
+      st.feed = f; st.seg = s; tutto();
+    }
+  } catch (e) {
+    $("errori").innerHTML = `<div class="err">Feed non raggiungibile (${esc(e.message)}). Riprovo tra poco.</div>`;
+  } finally {
+    $("ricarica").classList.remove("gira");
+  }
+}
+
+function stato() {
+  const f = st.feed; if (!f) return;
+  const eta = (Date.now() - Date.parse(f.agg)) / 60000;
+  $("stato").innerHTML = `agg. ${eta < 1 ? "ora" : Math.round(eta) + " min fa"}<br>${f.voci.length} notizie · ${f.fonti_ok}/${f.fonti_tot} fonti`;
+  $("pulse").classList.toggle("vecchio", eta > 45);
+}
+
+function applicaFiltri() {
+  const lim = Date.now() / 1000 - st.ore * 3600;
+  const q = st.q.trim().toLowerCase();
+  const base = st.feed.voci.filter(v => v.ts >= lim && (!st.pri || v.p) && (!q || (v.t + " " + v.s + " " + v.f + " " + v.k.join(" ")).toLowerCase().includes(q)));
+  const conta = { tutto: base.length };
+  for (const v of base) conta[v.c] = (conta[v.c] || 0) + 1;
+  const tkc = {};
+  for (const v of base) if (st.cat === "tutto" || v.c === st.cat) for (const k of v.k) tkc[k] = (tkc[k] || 0) + 1;
+  st.filtrate = base.filter(v => (st.cat === "tutto" || st.cat === "segnali" || v.c === st.cat) && (!st.tk || v.k.includes(st.tk)));
+  if (st.cat === "segnali") st.filtrate = [];
+  return { conta, tkc };
+}
+
+function disegnaChips(conta, tkc) {
+  conta.segnali = st.seg?.segnali?.length || 0;
+  $("cats").innerHTML = CATS.map(([id, nome, col]) =>
+    `<button class="chip${st.cat === id ? " on" : ""}" style="--chip:${col}" data-cat="${id}">${nome}<span class="n">${conta[id] || 0}</span></button>`
+  ).join("") + `<button class="chip pri${st.pri ? " on" : ""}" data-pri="1">Solo fonti primarie</button>`;
+  const tks = Object.entries(tkc).sort((a, b) => b[1] - a[1]);
+  if (st.tk && !tkc[st.tk]) tks.unshift([st.tk, 0]);
+  $("tks").innerHTML = tks.map(([k, n]) => `<button class="chip${st.tk === k ? " on" : ""}" data-tk="${k}">${k}<span class="n">${n}</span></button>`).join("");
+  $("tks").style.display = tks.length ? "" : "none";
+}
+
+function disegnaSegnali() {
+  const box = $("segnali");
+  const s = st.seg;
+  if (!(st.cat === "tutto" || st.cat === "segnali")) { box.innerHTML = ""; return; }
+  if (!s || !s.segnali?.length) {
+    box.innerHTML = st.cat === "segnali" ? `<div class="vuoto">Nessun segnale ancora.<br>I segnali di Claude compaiono quando nel repository c'è la chiave ANTHROPIC_API_KEY.</div>` : "";
+    return;
+  }
+  const lista = s.segnali.filter(x => !st.tk || x.tk.includes(st.tk));
+  const n = st.cat === "segnali" ? lista.length : Math.min(5, lista.length);
+  const eta = Math.round((Date.now() - Date.parse(s.agg)) / 60000);
+  box.innerHTML = `<div class="segnali"><div class="seg-h"><b>★ Segnali</b><span>scelti da Claude · ${eta < 1 ? "ora" : eta + " min fa"}</span></div>` +
+    lista.slice(0, n).map(x => `<a class="seg" href="${esc(urlOk(x.u))}" target="_blank" rel="noopener" data-id="${esc(x.id)}">
+      <span class="peso">${"●".repeat(Math.max(1, Math.min(3, x.peso)))}</span>
+      <div><div class="tt">${esc(x.titolo)}</div><div class="pp">${esc(x.perche)}</div>
+      <div class="mm"><span class="fonte">${esc(x.f)}</span><span>${fa(x.ts)}</span>${x.tk.map(k => `<span class="tk">${esc(k)}</span>`).join("")}</div></div></a>`).join("") +
+    (n < lista.length ? `<button class="altri" data-cat="segnali">Tutti i ${lista.length} segnali →</button>` : "") + `</div>`;
+}
+
+function htmlVoce(v) {
+  const col = COL[v.c] || "var(--line)";
+  const nuova = v.ts > st.visita && st.visita > 0;
+  const alt = v.alt?.length ? `<span class="alt">anche ${v.alt.map(a => `<a href="${esc(urlOk(a[1]))}" target="_blank" rel="noopener">${esc(a[0])}</a>`).join(", ")}</span>` : "";
+  const rd = v.r ? `<span class="rd">▲ ${v.r[0]} · ${v.r[1]} commenti</span>` : "";
+  return `<article class="voce${st.lette.has(v.id) ? " letta" : ""}" style="--cc:${col}" data-id="${esc(v.id)}">
+    <div class="meta">${nuova ? '<span class="nuovo" title="nuova dall\'ultima visita"></span>' : ""}<span class="cat">${esc(NOME[v.c] || v.c)}</span>
+      <span class="fonte${v.p ? " pri" : ""}">${esc(v.f)}</span><span>· ${fa(v.ts)}</span></div>
+    <div class="tit"><a class="tl" href="${esc(urlOk(v.u))}" target="_blank" rel="noopener">${esc(v.t)}</a></div>
+    ${v.s ? `<div class="snip">${esc(v.s)}</div>` : ""}
+    ${(v.k.length || alt || rd) ? `<div class="riga">${v.k.map(k => `<span class="tk">${esc(k)}</span>`).join("")}${rd}${alt}</div>` : ""}
+  </article>`;
+}
+
+let ultimoGruppo = "";
+function altre() {
+  const pezzo = st.filtrate.slice(st.mostrati, st.mostrati + PASSO);
+  let h = "";
+  for (const v of pezzo) {
+    const g = gruppo(v.ts);
+    if (g !== ultimoGruppo) { h += `<div class="gruppo">${esc(g)}</div>`; ultimoGruppo = g; }
+    h += htmlVoce(v);
+  }
+  $("lista").insertAdjacentHTML("beforeend", h);
+  st.mostrati += pezzo.length;
+  $("piede").textContent = st.filtrate.length && st.mostrati >= st.filtrate.length ? `Fine · ${st.filtrate.length} notizie` : "";
+}
+
+function tutto() {
+  if (!st.feed) return;
+  stato();
+  $("errori").innerHTML = "";
+  const { conta, tkc } = applicaFiltri();
+  disegnaChips(conta, tkc);
+  disegnaSegnali();
+  $("lista").innerHTML = ""; st.mostrati = 0; ultimoGruppo = "";
+  if (!st.filtrate.length && st.cat !== "segnali") $("lista").innerHTML = `<div class="vuoto">Nessuna notizia con questi filtri.</div>`;
+  altre();
+}
+
+// Eventi
+document.addEventListener("click", ev => {
+  const c = ev.target.closest("[data-cat]");
+  if (c) { st.cat = c.dataset.cat; st.tk = null; mem.set("cat", st.cat); mem.set("tk", null); tutto(); window.scrollTo({ top: 0 }); return; }
+  const t = ev.target.closest("[data-tk]");
+  if (t) { st.tk = st.tk === t.dataset.tk ? null : t.dataset.tk; mem.set("tk", st.tk); tutto(); return; }
+  if (ev.target.closest("[data-pri]")) { st.pri = !st.pri; mem.set("pri", st.pri); tutto(); return; }
+  const a = ev.target.closest("[data-id]");
+  if (a && ev.target.closest("a") && !ev.target.closest(".alt a")) {
+    st.lette.add(a.dataset.id); a.classList.add("letta");
+    mem.set("lette", [...st.lette].slice(-1500));
+  }
+});
+$("q").addEventListener("input", () => { clearTimeout(st._t); st._t = setTimeout(() => { st.q = $("q").value; tutto(); }, 180); });
+$("fin").value = String(st.ore);
+$("fin").addEventListener("change", () => { st.ore = +$("fin").value; mem.set("ore", st.ore); tutto(); });
+$("ricarica").addEventListener("click", () => { if (st.inAttesa) mostraNuove(); else carica(false); });
+$("nuove").addEventListener("click", mostraNuove);
+function mostraNuove() {
+  if (st.inAttesa) { st.feed = st.inAttesa; st.inAttesa = null; }
+  $("nuove").style.display = "none"; tutto(); window.scrollTo({ top: 0, behavior: "smooth" });
+}
+new IntersectionObserver(es => { if (es[0].isIntersecting && st.feed && st.mostrati < st.filtrate.length) altre(); }, { rootMargin: "800px" }).observe($("fine"));
+
+// Aggiornamento automatico: ogni 3 minuti e quando si torna sull'app.
+setInterval(() => carica(true), 180000);
+setInterval(stato, 30000);
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") carica(true);
+  else { mem.set("visita", Math.floor(Date.now() / 1000)); }
+});
+window.addEventListener("pagehide", () => mem.set("visita", Math.floor(Date.now() / 1000)));
+
+if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+carica(false);
+</script>
+</body>
+</html>

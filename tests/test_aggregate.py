@@ -1,0 +1,84 @@
+"""Prova offline dell'aggregatore: fonti finte, nessuna rete. python tests/test_aggregate.py"""
+import json
+import sys
+import time
+from email.utils import formatdate
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+import aggregate as A  # noqa: E402
+
+ORA = time.time()
+
+
+def rss(items):
+    corpo = "".join(
+        f"<item><title>{t}</title><link>{u}</link><description>{d}</description>"
+        f"<pubDate>{formatdate(ORA - ore * 3600)}</pubDate>{src}</item>"
+        for t, u, d, ore, src in items)
+    return f'<?xml version="1.0"?><rss version="2.0"><channel><title>x</title>{corpo}</channel></rss>'.encode()
+
+
+FINTE = {
+    "https://cnbc/rss": rss([
+        ("Nvidia halts China shipments of four AI chips", "https://www.cnbc.com/a?utm_source=x", "Reuters reported", 2, ""),
+        ("Fed holds rates steady", "https://www.cnbc.com/b", "macro", 3, ""),
+        ("Old story", "https://www.cnbc.com/c", "", 24 * 9, ""),
+    ]),
+    "https://gnews/rss": rss([
+        ("Nvidia halts China shipments of four AI chips, sources say - Reuters", "https://news.google.com/1", "", 2,
+         '<source url="https://www.reuters.com">Reuters</source>'),
+        ("Goldman Sachs starts Anthropic at Buy with $164 target - Bloomberg", "https://news.google.com/2", "", 5,
+         '<source url="https://www.bloomberg.com">Bloomberg</source>'),
+        ("10 AI stocks to buy now - Motley Fool", "https://news.google.com/3", "", 1,
+         '<source url="https://www.fool.com">Motley Fool</source>'),
+    ]),
+    "https://openai/rss": rss([("Introducing GPT-6.3 Astra", "https://openai.com/index/gpt-6-3", "New model", 30, "")]),
+}
+
+
+def finta_scarica(url, headers=None):
+    for k, v in FINTE.items():
+        if url.startswith(k):
+            return v
+    raise RuntimeError("rete bloccata nel test")
+
+
+A.scarica = finta_scarica
+cfg = {
+    "fonti": [
+        {"id": "cnbc", "nome": "CNBC", "url": "https://cnbc/rss", "cat": "testate", "primaria": True, "filtro": True},
+        {"id": "gn", "nome": "Google News", "url": "https://gnews/rss", "cat": "testate", "gnews": True},
+        {"id": "oai", "nome": "OpenAI", "url": "https://openai/rss", "cat": "prodotti", "primaria": True},
+        {"id": "rotta", "nome": "Rotta", "url": "https://rotta/rss", "cat": "testate"},
+    ],
+    "fonti_scartate": ["fool.com"],
+    "testate_primarie": ["Reuters", "Bloomberg"],
+}
+
+nuove, errori = [], {}
+for f in cfg["fonti"]:
+    fid, voci, err = A.raccogli_fonte(f, cfg)
+    nuove += voci
+    if err:
+        errori[fid] = err
+voci = A.fondi(nuove, [])
+for v in voci:
+    print(v["c"], v["f"], v["k"], v["t"], v.get("alt"))
+
+titoli = [v["t"] for v in voci]
+assert "Fed holds rates steady" not in titoli, "filtro AI non applicato"
+assert "Old story" not in titoli, "voce oltre 7 giorni"
+assert not any("Motley" in v["f"] or "10 AI stocks" in v["t"] for v in voci), "fonte scartata passata"
+nv = [v for v in voci if "Nvidia halts" in v["t"]]
+assert len(nv) == 1 and nv[0]["alt"], "doppione non fuso"
+assert nv[0]["k"] == ["NVDA"]
+gs = [v for v in voci if "Goldman" in v["t"]][0]
+assert gs["c"] == "banche" and gs["f"] == "Bloomberg" and gs["p"] == 1 and "ANT" in gs["k"], gs
+assert gs["t"].endswith("target"), "suffisso testata non tolto"
+assert "rotta" in errori
+# Fusione con un feed precedente: nessun doppione e ordine per data.
+voci2 = A.fondi(nuove, json.loads(json.dumps(voci)))
+assert len(voci2) == len(voci), (len(voci2), len(voci))
+assert [v["ts"] for v in voci2] == sorted([v["ts"] for v in voci2], reverse=True)
+print("OK", len(voci), "voci")

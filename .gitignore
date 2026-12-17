@@ -1,0 +1,4 @@
+site/feed.json
+site/segnali.json
+__pycache__/
+*.pyc
