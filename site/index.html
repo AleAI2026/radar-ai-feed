@@ -14,7 +14,7 @@
     --tx: #e6e8ee; --tx2: #9aa1b2; --tx3: #6b7285;
     --acc: #7aa2ff;
     --c-segnali: #f5c451; --c-settori: #5fd0e0; --c-builder: #7aa2ff; --c-leader: #b892ff; --c-prodotti: #4fd1a5;
-    --c-finanziari: #ff9f5a; --c-podcast: #ff6fa8; --c-testate: #8fb3c9; --c-social: #ff7a59;
+    --c-banche: #ff9f5a; --c-hedge: #e879f9; --c-podcast: #ff6fa8; --c-testate: #8fb3c9; --c-social: #ff7a59;
     --r: 12px;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -29,7 +29,7 @@
   .top { display: flex; align-items: center; gap: 10px; }
   .logo { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 17px; letter-spacing: -.01em; }
   .pulse { width: 9px; height: 9px; border-radius: 50%; background: var(--c-prodotti); box-shadow: 0 0 0 0 rgba(79,209,165,.6); animation: p 2.4s infinite; }
-  .pulse.vecchio { background: var(--c-finanziari); animation: none; }
+  .pulse.vecchio { background: var(--c-banche); animation: none; }
   @keyframes p { 0% { box-shadow: 0 0 0 0 rgba(79,209,165,.55); } 70% { box-shadow: 0 0 0 9px rgba(79,209,165,0); } 100% { box-shadow: 0 0 0 0 rgba(79,209,165,0); } }
   .stato { margin-left: auto; font-size: 12px; color: var(--tx2); text-align: right; }
   .btn-ic { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: var(--bg3); }
@@ -154,7 +154,8 @@ const CATS = [
   ["tutto", "Tutto", "var(--acc)"], ["segnali", "★ Segnali", "var(--c-segnali)"],
   ["settori", "Settori", "var(--c-settori)"],
   ["builder", "Builder", "var(--c-builder)"], ["leader", "Leader", "var(--c-leader)"],
-  ["prodotti", "Prodotti", "var(--c-prodotti)"], ["finanziari", "Finanziari", "var(--c-finanziari)"],
+  ["prodotti", "Prodotti", "var(--c-prodotti)"], ["banche", "Banche", "var(--c-banche)"],
+  ["hedge", "Hedge Fund", "var(--c-hedge)"],
   ["podcast", "Podcast", "var(--c-podcast)"], ["testate", "Testate", "var(--c-testate)"],
   ["social", "Hacker News", "var(--c-social)"],
 ];
@@ -167,7 +168,7 @@ const mem = {
   set(k, v) { try { localStorage.setItem("radar:" + k, JSON.stringify(v)); } catch {} },
 };
 const st = {
-  feed: null, seg: null, cat: (c => c === "banche" ? "finanziari" : c)(mem.get("cat", "tutto")),  // "banche" e' diventata "finanziari"
+  feed: null, seg: null, cat: (c => c === "finanziari" ? "banche" : c)(mem.get("cat", "tutto")),  // "finanziari" e' stata divisa in banche e hedge
   tk: mem.get("tk", null), pri: mem.get("pri", false),
   ore: mem.get("ore", 24), q: "", mostrati: 0, filtrate: [], inAttesa: null,
   visita: mem.get("visita", 0), lette: new Set(mem.get("lette", [])),

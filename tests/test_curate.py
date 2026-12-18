@@ -106,6 +106,7 @@ settori = C.pulisci_settori([
     {"settore": "Cloud e hyperscaler", "sintesi": "", "aziende": [], "fonti": []},
 ], PER_ID)
 assert [s["settore"] for s in settori] == [n for n, _ in C.SETTORI]
+assert {"Banche", "Hedge Fund"} <= {n for n, _ in C.SETTORI}
 chip = settori[0]
 assert chip["aziende"] == ["MU", "NVDA"] and [f["id"] for f in chip["fonti"]] == ["mu1", "nv1"], chip
 assert chip["fonti"][0]["u"].startswith("https://")

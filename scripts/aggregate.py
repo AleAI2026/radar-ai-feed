@@ -61,15 +61,15 @@ PERSONE = {
                 "sutskever"],
     "leader": ["jensen huang", "elon musk", "musk", "peter thiel", "thiel", "satya nadella", "nadella",
                "sundar pichai", "pichai", "zuckerberg", "lisa su", "masayoshi son"],
-    # Banche, fondi speculativi, venture capital e investitori seguiti dal mercato.
-    "finanziari": ["goldman", "jpmorgan", "jp morgan", "dimon", "morgan stanley", "bank of america",
-                   "bofa", "bernstein", "citigroup", "ubs", "barclays", "wells fargo", "blackrock", "larry fink",
-                   "hedge fund", "hedge funds", "short seller", "13f",
+    # Fondi speculativi, venture capital e investitori seguiti dal mercato (categoria "Hedge Fund").
+    "hedge": ["hedge fund", "hedge funds", "short seller", "13f", "blackrock", "larry fink",
                    "michael burry", "burry", "scion", "bill ackman", "ackman", "pershing square",
                    "ray dalio", "dalio", "bridgewater", "ken griffin", "citadel", "steve cohen", "point72",
                    "david tepper", "appaloosa", "druckenmiller", "duquesne", "cathie wood", "ark invest",
                    "tiger global", "coatue", "elliott management", "millennium management", "renaissance technologies",
                    "andreessen horowitz", "andreessen", "a16z", "sequoia capital", "chamath"],
+    "banche": ["goldman", "jpmorgan", "jp morgan", "dimon", "morgan stanley", "bank of america",
+               "bofa", "bernstein", "citigroup", "ubs", "barclays", "wells fargo"],
 }
 AI_PAROLE = ["ai", "a.i.", "artificial intelligence", "llm", "gpt", "chatgpt", "openai", "anthropic",
              "claude", "gemini", "grok", "xai", "agent", "agents", "agentic", "model", "models",
@@ -137,12 +137,12 @@ def e_rilevante(testo: str) -> bool:
 
 def categoria(fonte: dict, testo: str) -> str:
     """Le fonti ufficiali, i podcast e i social tengono la loro categoria; le testate
-    vengono spostate su builder/leader/finanziari se il titolo nomina quelle persone."""
+    vengono spostate su hedge/banche/builder/leader se il titolo nomina quelle persone."""
     base = fonte["cat"]
     if base in ("podcast", "social", "prodotti") and not fonte.get("gnews"):
         return base
     t = testo.lower()
-    for cat in ("finanziari", "builder", "leader"):
+    for cat in ("hedge", "banche", "builder", "leader"):
         if any(contiene(t, k) for k in PERSONE[cat]):
             return cat
     return base
@@ -251,8 +251,9 @@ def fondi(nuove: list[dict], vecchie: list[dict]) -> list[dict]:
     La voce che resta e' la piu' autorevole; le altre testate finiscono in 'alt'."""
     ora = ora_utc().timestamp()
     for v in vecchie:
-        if v.get("c") == "banche":  # categoria rinominata
-            v["c"] = "finanziari"
+        if v.get("c") == "finanziari":  # categoria divisa in "hedge" e "banche"
+            t = v["t"].lower()
+            v["c"] = "hedge" if any(contiene(t, k) for k in PERSONE["hedge"]) else "banche"
     tutte = sorted([v for v in nuove + vecchie if v["ts"] >= ora - giorni(v["c"]) * 86400],
                    key=lambda v: (-v.get("p", 0), v["ts"]))
     tenute: list[dict] = []

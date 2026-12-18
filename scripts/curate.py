@@ -42,6 +42,11 @@ SETTORI = [
     ("Laboratori AI", "Anthropic (ANT), OpenAI (OPENAI), xAI (XAI), Google DeepMind, Mistral (MISTRAL)"),
     ("Software e applicazioni", "PLTR NOW TEAM e altre società di software"),
     ("Device e robotica", "AAPL TSLA, robot, dispositivi"),
+    ("Banche", "Goldman Sachs, JPMorgan, Morgan Stanley, Bank of America, Citi, UBS, Bernstein: rating, target price, "
+               "ricerche e finanziamenti legati all'AI"),
+    ("Hedge Fund", "fondi speculativi e grandi investitori (Michael Burry, Ackman, Dalio/Bridgewater, Citadel, Tepper, "
+                   "Druckenmiller, Cathie Wood/ARK, BlackRock) e venture capital (a16z, Sequoia): posizioni, 13F, "
+                   "scommesse al rialzo o al ribasso, raccolte di capitale per l'AI"),
 ]
 
 ELENCO_SETTORI = "\n".join(f"- {nome}: {perimetro}" for nome, perimetro in SETTORI)
