@@ -13,7 +13,7 @@
     --bg: #0b0d12; --bg2: #12151c; --bg3: #191d27; --line: #232836;
     --tx: #e6e8ee; --tx2: #9aa1b2; --tx3: #6b7285;
     --acc: #7aa2ff;
-    --c-segnali: #f5c451; --c-builder: #7aa2ff; --c-leader: #b892ff; --c-prodotti: #4fd1a5;
+    --c-segnali: #f5c451; --c-settori: #5fd0e0; --c-builder: #7aa2ff; --c-leader: #b892ff; --c-prodotti: #4fd1a5;
     --c-banche: #ff9f5a; --c-podcast: #ff6fa8; --c-testate: #8fb3c9; --c-social: #ff7a59;
     --r: 12px;
   }
@@ -70,6 +70,22 @@
   .seg .tt { font-weight: 600; }
   .seg .pp { color: var(--tx2); font-size: 13.5px; }
   .seg .mm { font-size: 12px; color: var(--tx3); display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 2px; }
+  .settori { border: 1px solid rgba(95,208,224,.25); background: linear-gradient(180deg, rgba(95,208,224,.07), rgba(95,208,224,.015));
+    border-radius: var(--r); padding: 10px 12px 4px; margin: 0 0 14px; }
+  .settori .seg-h b { color: var(--c-settori); }
+  .set-riga { display: grid; grid-template-columns: 9.5em 1fr; gap: 8px; width: 100%; text-align: left; padding: 8px 0;
+    border-top: 1px solid rgba(95,208,224,.12); font-size: 13.5px; }
+  .set-riga:first-of-type { border-top: 0; }
+  .set-riga b { color: var(--c-settori); font-weight: 600; }
+  .set-riga span { color: var(--tx2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .set-card { background: var(--bg2); border: 1px solid var(--line); border-left: 3px solid var(--c-settori);
+    border-radius: var(--r); padding: 12px; margin: 0 0 10px; scroll-margin-top: 170px; }
+  .set-card h3 { margin: 0; font-size: 15.5px; color: var(--c-settori); }
+  .set-card .sint { margin: 8px 0; line-height: 1.5; }
+  .set-card .fonti { display: flex; flex-direction: column; gap: 5px; font-size: 13px; color: var(--tx2); }
+  .set-card .fonti a { text-decoration: underline; text-decoration-color: var(--line); }
+  .set-card .fonti a span { color: var(--tx3); }
+  button.tk { cursor: pointer; }
   .altri { display: block; text-align: center; font-size: 13px; color: var(--c-segnali); padding: 8px 0; }
 
   .gruppo { font-size: 12px; font-weight: 600; color: var(--tx3); text-transform: uppercase; letter-spacing: .08em;
@@ -126,6 +142,7 @@
   <button class="nuove" id="nuove"></button>
   <div id="errori"></div>
   <section id="segnali"></section>
+  <section id="settori"></section>
   <section id="lista"></section>
   <div id="fine"></div>
   <div class="piede" id="piede"></div>
@@ -135,6 +152,7 @@
 "use strict";
 const CATS = [
   ["tutto", "Tutto", "var(--acc)"], ["segnali", "★ Segnali", "var(--c-segnali)"],
+  ["settori", "Settori", "var(--c-settori)"],
   ["builder", "Builder", "var(--c-builder)"], ["leader", "Leader", "var(--c-leader)"],
   ["prodotti", "Prodotti", "var(--c-prodotti)"], ["banche", "Banche", "var(--c-banche)"],
   ["podcast", "Podcast", "var(--c-podcast)"], ["testate", "Testate", "var(--c-testate)"],
@@ -190,7 +208,7 @@ async function carica(silenzioso) {
       if (n > 0) { st.inAttesa = f; $("nuove").textContent = `↑ ${n} nuove notizie`; $("nuove").style.display = "block"; }
       else { st.feed.agg = f.agg; st.feed.fonti_ok = f.fonti_ok; }
       stato();
-      if (st.cat === "segnali" || st.cat === "tutto") disegnaSegnali();
+      if (["segnali", "settori", "tutto"].includes(st.cat)) disegnaSegnali();
     } else {
       st.feed = f; st.seg = s; tutto();
     }
@@ -216,13 +234,14 @@ function applicaFiltri() {
   for (const v of base) conta[v.c] = (conta[v.c] || 0) + 1;
   const tkc = {};
   for (const v of base) if (st.cat === "tutto" || v.c === st.cat) for (const k of v.k) tkc[k] = (tkc[k] || 0) + 1;
-  st.filtrate = base.filter(v => (st.cat === "tutto" || st.cat === "segnali" || v.c === st.cat) && (!st.tk || v.k.includes(st.tk)));
-  if (st.cat === "segnali") st.filtrate = [];
+  st.filtrate = base.filter(v => (st.cat === "tutto" || v.c === st.cat) && (!st.tk || v.k.includes(st.tk)));
+  if (st.cat === "segnali" || st.cat === "settori") st.filtrate = [];
   return { conta, tkc };
 }
 
 function disegnaChips(conta, tkc) {
   conta.segnali = st.seg?.segnali?.length || 0;
+  conta.settori = settoriAttivi().length;
   $("cats").innerHTML = CATS.map(([id, nome, col]) =>
     `<button class="chip${st.cat === id ? " on" : ""}" style="--chip:${col}" data-cat="${id}">${nome}<span class="n">${conta[id] || 0}</span></button>`
   ).join("") + `<button class="chip pri${st.pri ? " on" : ""}" data-pri="1">Solo fonti primarie</button>`;
@@ -232,12 +251,40 @@ function disegnaChips(conta, tkc) {
   $("tks").style.display = tks.length ? "" : "none";
 }
 
+const fmtOra = new Intl.DateTimeFormat("it-IT", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" });
+const settoriAttivi = () => (st.seg?.settori || []).filter(x => x.sintesi);
+const primaFrase = t => (String(t).match(/^.*?[.!?](?=\s|$)/) || [t])[0];
+
+function disegnaSettori() {
+  const box = $("settori");
+  const s = st.seg;
+  const lista = settoriAttivi().map((x, i) => ({ ...x, i })).filter(x => !st.tk || x.aziende.includes(st.tk));
+  if (st.cat === "tutto") {
+    box.innerHTML = lista.length ? `<div class="settori"><div class="seg-h"><b>Settori</b><span>sintesi di Claude</span></div>` +
+      lista.map(x => `<button class="set-riga" data-cat="settori" data-settore="${x.i}"><b>${esc(x.settore)}</b><span>${esc(primaFrase(x.sintesi))}</span></button>`).join("") + `</div>` : "";
+    return;
+  }
+  if (st.cat !== "settori") { box.innerHTML = ""; return; }
+  if (!lista.length) {
+    box.innerHTML = `<div class="vuoto">Nessuna sintesi di settore${st.tk ? " per " + esc(st.tk) : ""}.<br>Le sintesi arrivano con i segnali di Claude.</div>`;
+    return;
+  }
+  const quando = `sintesi delle ${fmtOra.format(Date.parse(s.agg))}${s.prossimi ? " · prossima alle " + esc(s.prossimi) : ""}`;
+  box.innerHTML = lista.map(x => `<article class="set-card" id="settore-${x.i}">
+    <div class="meta"><h3>${esc(x.settore)}</h3><span>· ${quando}</span></div>
+    ${x.aziende.length ? `<div class="riga">${x.aziende.map(k => `<button class="tk" data-vai-tk="${esc(k)}" title="Mostra le notizie su ${esc(k)}">${esc(k)}</button>`).join("")}</div>` : ""}
+    <div class="sint">${esc(x.sintesi)}</div>
+    <div class="fonti">${x.fonti.map(f => `<a href="${esc(urlOk(f.u))}" target="_blank" rel="noopener">${esc(f.t)} <span>· ${esc(f.f)}</span></a>`).join("")}</div>
+  </article>`).join("");
+}
+
 function disegnaSegnali() {
+  disegnaSettori();
   const box = $("segnali");
   const s = st.seg;
   if (!(st.cat === "tutto" || st.cat === "segnali")) { box.innerHTML = ""; return; }
   if (!s || !s.segnali?.length) {
-    box.innerHTML = st.cat === "segnali" ? `<div class="vuoto">Nessun segnale ancora.<br>I segnali di Claude compaiono quando nel repository c'è la chiave ANTHROPIC_API_KEY.</div>` : "";
+    box.innerHTML = st.cat === "segnali" ? `<div class="vuoto">Nessun segnale ancora.<br>I segnali di Claude compaiono quando nel repository c'è il secret CLAUDE_CODE_OAUTH_TOKEN o ANTHROPIC_API_KEY.</div>` : "";
     return;
   }
   const lista = s.segnali.filter(x => !st.tk || x.tk.includes(st.tk));
@@ -286,14 +333,21 @@ function tutto() {
   disegnaChips(conta, tkc);
   disegnaSegnali();
   $("lista").innerHTML = ""; st.mostrati = 0; ultimoGruppo = "";
-  if (!st.filtrate.length && st.cat !== "segnali") $("lista").innerHTML = `<div class="vuoto">Nessuna notizia con questi filtri.</div>`;
+  if (!st.filtrate.length && st.cat !== "segnali" && st.cat !== "settori") $("lista").innerHTML = `<div class="vuoto">Nessuna notizia con questi filtri.</div>`;
   altre();
 }
 
 // Eventi
 document.addEventListener("click", ev => {
+  const vt = ev.target.closest("[data-vai-tk]");  // ticker di un settore: filtra il feed
+  if (vt) { st.cat = "tutto"; st.tk = vt.dataset.vaiTk; mem.set("cat", st.cat); mem.set("tk", st.tk); tutto(); window.scrollTo({ top: 0 }); return; }
   const c = ev.target.closest("[data-cat]");
-  if (c) { st.cat = c.dataset.cat; st.tk = null; mem.set("cat", st.cat); mem.set("tk", null); tutto(); window.scrollTo({ top: 0 }); return; }
+  if (c) {
+    st.cat = c.dataset.cat; st.tk = null; mem.set("cat", st.cat); mem.set("tk", null); tutto();
+    const card = c.dataset.settore !== undefined && $("settore-" + c.dataset.settore);
+    if (card) card.scrollIntoView({ block: "start" }); else window.scrollTo({ top: 0 });
+    return;
+  }
   const t = ev.target.closest("[data-tk]");
   if (t) { st.tk = st.tk === t.dataset.tk ? null : t.dataset.tk; mem.set("tk", st.tk); tutto(); return; }
   if (ev.target.closest("[data-pri]")) { st.pri = !st.pri; mem.set("pri", st.pri); tutto(); return; }

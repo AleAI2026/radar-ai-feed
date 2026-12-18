@@ -54,3 +54,61 @@ assert C.prossima_fascia(roma(17, 23, 30), FASCE) == "07:00"
 assert C.prossima_fascia(roma(18, 3, 0), FASCE) == "07:00"  # generati a mano di notte
 assert C.leggi_fasce(" 23, 7,11 ") == [7, 11, 23]
 print("OK fasce")
+
+# --- Segnali: al massimo uno per societa' e per fatto ---
+def voce(i, titolo, k):
+    return dict(id=i, t=titolo, u=f"https://esempio.it/{i}", f="Reuters", ts=1797500000, k=k)
+
+
+PER_ID = {v["id"]: v for v in [
+    voce("mu1", "Micron beats estimates as AI memory demand lifts quarterly revenue", ["MU"]),
+    voce("mu2", "Micron guides above consensus on HBM sales for next quarter", ["MU"]),
+    voce("mu3", "Micron shares jump after record quarter driven by data center memory", ["MU"]),
+    voce("nv1", "Nvidia wins approval to ship H200 chips to China", ["NVDA"]),
+    voce("nv2", "Nvidia wins approval to ship H200 chips to China, sources say", ["NVDA"]),
+    voce("ms1", "Microsoft raises Azure capex plan for 2027", ["MSFT"]),
+    voce("go1", "Alphabet signs nuclear power deal for data centers", ["GOOGL"]),
+]}
+CANDIDATI = [
+    {"id": "mu1", "titolo": "Micron batte le stime sul trimestre", "perche": "x", "tk": ["MU"], "peso": 3},
+    {"id": "mu2", "titolo": "Micron alza la guidance su HBM", "perche": "x", "tk": ["MU", "NVDA"], "peso": 3},
+    {"id": "mu3", "titolo": "Micron sale dopo il trimestre record", "perche": "x", "tk": ["mu"], "peso": 2},
+    {"id": "ms1", "titolo": "Microsoft alza il capex Azure 2027", "perche": "x", "tk": ["MSFT"], "peso": 2},
+    {"id": "inventato", "titolo": "Notizia che non esiste", "perche": "x", "tk": ["AMD"], "peso": 3},
+    # Stessa notizia scelta due volte con un altro ticker principale: deve cadere.
+    {"id": "go1", "titolo": "Alphabet firma accordo nucleare per i data center", "perche": "x", "tk": ["GOOGL"], "peso": 1},
+    {"id": "go1", "titolo": "Alphabet firma accordo nucleare per i data center Google", "perche": "x", "tk": ["NEE"], "peso": 1},
+]
+tenuti, scarti = C.filtra_segnali(CANDIDATI, PER_ID)
+print("segnali tenuti:", [(t["id"], t["tk"]) for t in tenuti], scarti)
+micron = [t for t in tenuti if t["tk"] and t["tk"][0] == "MU"]
+assert len(micron) == 1 and micron[0]["id"] == "mu1", micron  # 3 Micron in input, 1 in uscita
+assert [t["id"] for t in tenuti] == ["mu1", "ms1", "go1"], tenuti
+assert scarti == {"inventati": 1, "societa": 2, "fatto": 1}, scarti
+# Stesso fatto da due testate con ticker principali diversi: titoli quasi uguali (Jaccard >= 0.6), resta il primo.
+# La somiglianza e' quella di aggregate.py: prende i titoli quasi identici, le parafrasi le esclude Claude.
+t2, s2 = C.filtra_segnali([
+    {"id": "nv1", "titolo": "Via libera a Nvidia per H200 in Cina", "tk": ["NVDA"], "peso": 3},
+    {"id": "nv2", "titolo": "Nvidia autorizzata a vendere H200 alla Cina", "tk": ["TSM"], "peso": 3},
+], PER_ID)
+assert [t["id"] for t in t2] == ["nv1"] and s2["fatto"] == 1, (t2, s2)
+# Il limite resta 15 anche con 20 candidati validi.
+molti = {f"x{i}": voce(f"x{i}", " ".join(f"{p}{i}" for p in ("nota", "fatto", "tema", "voce")), []) for i in range(20)}
+t3, _ = C.filtra_segnali([{"id": f"x{i}", "titolo": f"Titolo {i}", "tk": [f"T{i}"], "peso": 1} for i in range(20)], molti)
+assert len(t3) == 15
+
+# --- Settori ---
+settori = C.pulisci_settori([
+    {"settore": "Chip e memorie", "sintesi": "Micron batte le stime. Nvidia ottiene il via libera.",
+     "aziende": ["mu", "NVDA"], "fonti": ["mu1", "nv1", "inventato", "mu1"]},
+    {"settore": "Laboratori AI", "sintesi": "Solo fonti inventate.", "aziende": ["OPENAI"], "fonti": ["zzz"]},
+    {"settore": "Settore inventato", "sintesi": "x", "aziende": [], "fonti": ["ms1"]},
+    {"settore": "Cloud e hyperscaler", "sintesi": "", "aziende": [], "fonti": []},
+], PER_ID)
+assert [s["settore"] for s in settori] == [n for n, _ in C.SETTORI]
+chip = settori[0]
+assert chip["aziende"] == ["MU", "NVDA"] and [f["id"] for f in chip["fonti"]] == ["mu1", "nv1"], chip
+assert chip["fonti"][0]["u"].startswith("https://")
+assert all(not s["sintesi"] and not s["fonti"] for s in settori[1:]), settori
+assert C.pulisci_settori("non una lista", PER_ID)[0]["sintesi"] == ""
+print("OK segnali e settori")

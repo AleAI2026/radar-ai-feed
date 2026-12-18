@@ -99,6 +99,18 @@ def parole(titolo: str) -> set[str]:
     return {w for w in re.findall(r"[a-z0-9$]+", titolo.lower()) if len(w) > 2}
 
 
+SOGLIA_SIMILI = 0.6
+
+
+def parole_simili(pa: set[str], pb: set[str]) -> bool:
+    """Titoli quasi uguali: almeno 4 parole e sovrapposizione (Jaccard) >= SOGLIA_SIMILI."""
+    return len(pa) >= 4 and len(pa & pb) / max(1, len(pa | pb)) >= SOGLIA_SIMILI
+
+
+def simili(a: str, b: str) -> bool:
+    return parole_simili(parole(a), parole(b))
+
+
 def contiene(testo: str, termine: str) -> bool:
     return re.search(r"(?<![a-z0-9])" + re.escape(termine) + r"(?![a-z0-9])", testo) is not None
 
@@ -240,12 +252,12 @@ def fondi(nuove: list[dict], vecchie: list[dict]) -> list[dict]:
             continue
         pw = parole(v["t"])
         doppio = None
-        if len(pw) >= 4 and v["c"] != "social":
+        if v["c"] != "social":
             for w in tenute:
                 if abs(w["ts"] - v["ts"]) > 36 * 3600 or w["c"] == "social":
                     continue
                 qw = w.setdefault("_pw", parole(w["t"]))
-                if len(pw & qw) / max(1, len(pw | qw)) >= 0.6:
+                if parole_simili(pw, qw):
                     doppio = w
                     break
         if doppio:
