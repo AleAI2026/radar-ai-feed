@@ -113,6 +113,32 @@
   #fine { height: 1px; }
   .piede { text-align: center; font-size: 12px; color: var(--tx3); padding: 20px 0; }
   @media (min-width: 800px) { .voce:hover { border-color: #2f3647; } }
+
+  /* Tessere di mercato (widget TradingView) */
+  .mercati { display: flex; gap: 8px; overflow-x: auto; padding: 4px 0 8px; margin: 0 -2px 6px; scrollbar-width: none; }
+  .mercati::-webkit-scrollbar { display: none; }
+  .tessera { position: relative; flex: none; width: 168px; height: 150px; border-radius: var(--r); overflow: hidden;
+    background: var(--bg2); border: 1px solid var(--line); }
+  .tessera .tradingview-widget-container, .tessera .tradingview-widget-container__widget { width: 100%; height: 100%; }
+  .tessera .apri { position: absolute; inset: 0; z-index: 2; }  /* il tocco apre il nostro grafico, non TradingView */
+  .tessera:has(iframe) .nome-t { display: none; }  /* segnaposto finche' il widget non carica */
+  .tessera .nome-t { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--tx3); font-size: 13px; }
+  .attrib { font-size: 11px; color: var(--tx3); margin: -2px 2px 8px; }
+  .attrib a { text-decoration: underline; text-decoration-color: var(--line); }
+  .vai-grafico { font-size: 12px; font-weight: 600; color: var(--acc); padding: 3px 10px; border: 1px solid var(--acc);
+    border-radius: 999px; flex: none; white-space: nowrap; }
+
+  /* Pagina del grafico */
+  #grafico { position: fixed; inset: 0; z-index: 30; background: var(--bg); overflow-y: auto; display: none; }
+  #grafico.on { display: block; }
+  body.grafico-aperto { overflow: hidden; }
+  .g-top { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 10px; background: rgba(11,13,18,.95);
+    border-bottom: 1px solid var(--line); padding: calc(env(safe-area-inset-top) + 10px) 12px 10px; }
+  .g-top h2 { margin: 0; font-size: 17px; }
+  .g-top span { color: var(--tx3); font-size: 12px; }
+  .g-corpo { max-width: 900px; margin: 0 auto; padding: 10px 12px calc(env(safe-area-inset-bottom) + 30px); }
+  .g-chart { height: 62vh; min-height: 380px; border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
+  .g-chart .tradingview-widget-container, .g-chart .tradingview-widget-container__widget { width: 100%; height: 100%; }
 </style>
 </head>
 <body>
@@ -141,12 +167,28 @@
 <main>
   <button class="nuove" id="nuove"></button>
   <div id="errori"></div>
+  <section id="mercati-box"></section>
   <section id="segnali"></section>
   <section id="settori"></section>
   <section id="lista"></section>
   <div id="fine"></div>
   <div class="piede" id="piede"></div>
 </main>
+
+<section id="grafico" aria-label="Grafico">
+  <div class="g-top">
+    <button class="btn-ic" id="indietro" aria-label="Indietro">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg>
+    </button>
+    <div><h2 id="g-titolo"></h2><span id="g-sotto"></span></div>
+  </div>
+  <div class="g-corpo">
+    <div class="g-chart" id="g-chart"></div>
+    <div class="attrib">Grafico e quotazioni di <a href="https://it.tradingview.com/" target="_blank" rel="noopener">TradingView</a></div>
+    <div class="gruppo" id="g-notizie-h"></div>
+    <div id="g-notizie"></div>
+  </div>
+</section>
 
 <script>
 "use strict";
@@ -241,6 +283,94 @@ function applicaFiltri() {
   return { conta, tkc };
 }
 
+// --- Mercati: tessere e pagina del grafico (widget TradingView) ---
+// chiave interna -> [simbolo TradingView, nome, ticker del feed collegati]
+const MERCATI = [
+  ["SPX", "FOREXCOM:SPXUSD", "S&P 500", []],
+  ["NDX", "FOREXCOM:NSXUSD", "Nasdaq 100", []],
+  ["SOX", "NASDAQ:SOX", "Semiconduttori (SOX)", ["NVDA", "AMD", "AVGO", "MU", "TSM", "QCOM", "INTC", "LRCX"]],
+  ["VIX", "TVC:VIX", "VIX", []],
+  ["US10Y", "TVC:US10Y", "Treasury 10 anni", []],
+  ["NVDA", "NASDAQ:NVDA", "Nvidia", ["NVDA"]],
+  ["MSFT", "NASDAQ:MSFT", "Microsoft", ["MSFT"]],
+  ["GOOGL", "NASDAQ:GOOGL", "Alphabet", ["GOOGL"]],
+  ["AMZN", "NASDAQ:AMZN", "Amazon", ["AMZN"]],
+  ["META", "NASDAQ:META", "Meta", ["META"]],
+  ["AVGO", "NASDAQ:AVGO", "Broadcom", ["AVGO"]],
+  ["MU", "NASDAQ:MU", "Micron", ["MU"]],
+  ["TSM", "NYSE:TSM", "TSMC", ["TSM"]],
+];
+// Ticker del feed senza tessera ma con un grafico disponibile.
+const ALTRI_SIMBOLI = { AMD: "NASDAQ:AMD", QCOM: "NASDAQ:QCOM", INTC: "NASDAQ:INTC", LRCX: "NASDAQ:LRCX", SNDK: "NASDAQ:SNDK",
+  ORCL: "NYSE:ORCL", CRWV: "NASDAQ:CRWV", PLTR: "NASDAQ:PLTR", NOW: "NYSE:NOW", TEAM: "NASDAQ:TEAM", AAPL: "NASDAQ:AAPL", TSLA: "NASDAQ:TSLA" };
+function mercato(k) {
+  const m = MERCATI.find(x => x[0] === k);
+  if (m) return { k, sym: m[1], nome: m[2], tk: m[3] };
+  return ALTRI_SIMBOLI[k] ? { k, sym: ALTRI_SIMBOLI[k], nome: k, tk: [k] } : null;
+}
+
+function widgetTV(box, tipo, cfg) {
+  box.innerHTML = "";
+  const c = document.createElement("div");
+  c.className = "tradingview-widget-container";
+  c.innerHTML = '<div class="tradingview-widget-container__widget"></div>';
+  const sc = document.createElement("script");
+  sc.type = "text/javascript"; sc.async = true;
+  sc.src = `https://s3.tradingview.com/external-embedding/embed-widget-${tipo}.js`;
+  sc.textContent = JSON.stringify(cfg);
+  c.appendChild(sc);
+  box.appendChild(c);
+}
+
+let tessereFatte = false;
+function disegnaMercati() {
+  const box = $("mercati-box");
+  box.style.display = st.cat === "tutto" ? "" : "none";
+  if (tessereFatte || st.cat !== "tutto") return;
+  tessereFatte = true;  // i widget si creano una volta sola: ridisegnarli ricaricherebbe tutti gli iframe
+  box.innerHTML = `<div class="mercati" id="tessere">${MERCATI.map(([k, , nome]) =>
+    `<div class="tessera" id="tess-${k}"><span class="nome-t">${esc(nome)}</span></div>`).join("")}</div>
+    <div class="attrib">Quotazioni di <a href="https://it.tradingview.com/" target="_blank" rel="noopener">TradingView</a></div>`;
+  for (const [k, sym] of MERCATI) {
+    const t = $("tess-" + k);
+    const w = document.createElement("div"); w.style.cssText = "width:100%;height:100%";
+    t.appendChild(w);
+    widgetTV(w, "mini-symbol-overview", { symbol: sym, width: "100%", height: "100%", locale: "it", dateRange: "1D",
+      colorTheme: "dark", isTransparent: true, autosize: true, largeChartUrl: "", noTimeScale: true });
+    t.insertAdjacentHTML("beforeend", `<button class="apri" data-grafico="${k}" aria-label="Grafico ${esc(k)}"></button>`);
+  }
+}
+
+let graficoAperto = null;
+function apriGrafico(k) {
+  const m = mercato(k);
+  if (!m) return chiudiGrafico();
+  $("grafico").classList.add("on"); document.body.classList.add("grafico-aperto");
+  $("g-titolo").textContent = m.nome;
+  $("g-sotto").textContent = m.sym;
+  if (graficoAperto !== m.sym) {
+    graficoAperto = m.sym;
+    widgetTV($("g-chart"), "advanced-chart", { autosize: true, symbol: m.sym, interval: "D", timezone: "Europe/Rome",
+      theme: "dark", style: "1", locale: "it", backgroundColor: "#0b0d12", allow_symbol_change: false,
+      hide_side_toolbar: false, withdateranges: true, calendar: false, support_host: "https://www.tradingview.com",
+      studies: ["MASimple@tv-basicstudies", "RSI@tv-basicstudies", "MACD@tv-basicstudies"] });
+  }
+  // Notizie del Radar collegate: per ticker, oppure le fonti primarie piu' recenti per gli indici generali.
+  const voci = (st.feed?.voci || []).filter(v => m.tk.length ? v.k.some(x => m.tk.includes(x)) : v.p && v.c !== "social").slice(0, 30);
+  $("g-notizie-h").textContent = m.tk.length ? `Notizie su ${m.tk.length > 1 ? "semiconduttori" : m.tk[0]}` : "Ultime notizie";
+  $("g-notizie").innerHTML = voci.length ? voci.map(htmlVoce).join("") : `<div class="vuoto">Nessuna notizia recente nel Radar.</div>`;
+  $("grafico").scrollTop = 0;
+}
+function chiudiGrafico() {
+  $("grafico").classList.remove("on"); document.body.classList.remove("grafico-aperto");
+}
+function seguiHash() {
+  const m = location.hash.match(/^#grafico\/([A-Z0-9]+)$/);
+  if (m) apriGrafico(m[1]); else chiudiGrafico();
+}
+window.addEventListener("hashchange", seguiHash);
+$("indietro").addEventListener("click", () => { if (history.length > 1 && location.hash) history.back(); else location.hash = ""; });
+
 function disegnaChips(conta, tkc) {
   conta.segnali = st.seg?.segnali?.length || 0;
   conta.settori = settoriAttivi().length;
@@ -249,7 +379,8 @@ function disegnaChips(conta, tkc) {
   ).join("") + `<button class="chip pri${st.pri ? " on" : ""}" data-pri="1">Solo fonti primarie</button>`;
   const tks = Object.entries(tkc).sort((a, b) => b[1] - a[1]);
   if (st.tk && !tkc[st.tk]) tks.unshift([st.tk, 0]);
-  $("tks").innerHTML = tks.map(([k, n]) => `<button class="chip${st.tk === k ? " on" : ""}" data-tk="${k}">${k}<span class="n">${n}</span></button>`).join("");
+  $("tks").innerHTML = (st.tk && mercato(st.tk) ? `<button class="vai-grafico" data-grafico="${esc(st.tk)}">Grafico ${esc(st.tk)} →</button>` : "") +
+    tks.map(([k, n]) => `<button class="chip${st.tk === k ? " on" : ""}" data-tk="${k}">${k}<span class="n">${n}</span></button>`).join("");
   $("tks").style.display = tks.length ? "" : "none";
 }
 
@@ -333,6 +464,7 @@ function tutto() {
   $("errori").innerHTML = "";
   const { conta, tkc } = applicaFiltri();
   disegnaChips(conta, tkc);
+  disegnaMercati();
   disegnaSegnali();
   $("lista").innerHTML = ""; st.mostrati = 0; ultimoGruppo = "";
   if (!st.filtrate.length && st.cat !== "segnali" && st.cat !== "settori") $("lista").innerHTML = `<div class="vuoto">Nessuna notizia con questi filtri.</div>`;
@@ -341,6 +473,8 @@ function tutto() {
 
 // Eventi
 document.addEventListener("click", ev => {
+  const g = ev.target.closest("[data-grafico]");
+  if (g) { location.hash = "grafico/" + g.dataset.grafico; return; }
   const vt = ev.target.closest("[data-vai-tk]");  // ticker di un settore: filtra il feed
   if (vt) { st.cat = "tutto"; st.tk = vt.dataset.vaiTk; mem.set("cat", st.cat); mem.set("tk", st.tk); tutto(); window.scrollTo({ top: 0 }); return; }
   const c = ev.target.closest("[data-cat]");
@@ -380,7 +514,7 @@ document.addEventListener("visibilitychange", () => {
 window.addEventListener("pagehide", () => mem.set("visita", Math.floor(Date.now() / 1000)));
 
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
-carica(false);
+carica(false).then(seguiHash);
 </script>
 </body>
 </html>
