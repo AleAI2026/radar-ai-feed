@@ -276,7 +276,7 @@ def raccogli_fonte(fonte: dict, cfg: dict) -> tuple[str, list[dict], str | None,
 # --- Copertine per le notizie Google News delle testate primarie ---
 # Il feed di Google News non ha immagini e i suoi link non portano direttamente all'articolo:
 # si decodifica il link (come fa la pagina di Google News), poi si legge og:image dall'articolo.
-MAX_COPERTINE = 30          # articoli tentati per run
+MAX_COPERTINE = 80          # articoli tentati per run
 ORE_COPERTINE = 12          # solo notizie uscite nelle ultime ore
 TEMPO_COPERTINE = 90        # secondi massimi per tutta la fase
 COPERTINE_SALTA = {"bloomberg", "the wall street journal", "wsj", "financial times", "barron's",
