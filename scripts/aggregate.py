@@ -168,6 +168,41 @@ def link_voce(e, d) -> str:
     return d.feed.get("link", "")
 
 
+IMG_ESTENSIONI = (".jpg", ".jpeg", ".png", ".webp", ".gif", ".avif")
+
+
+def _img_ok(u) -> str:
+    """Solo immagini https con un indirizzo plausibile (niente pixel di tracciamento o data:)."""
+    u = html.unescape(str(u or "")).strip()
+    if not u.startswith("https://") or len(u) > 500 or any(c in u for c in ' "<>'):
+        return ""
+    return u
+
+
+def immagine_voce(e, d) -> str:
+    """Anteprima della voce: media:thumbnail, media:content, enclosure immagine, itunes:image,
+    prima <img> del testo; altrimenti l'immagine del feed (copertina del podcast o logo)."""
+    for m in e.get("media_thumbnail", []) or []:
+        if _img_ok(m.get("url")):
+            return _img_ok(m["url"])
+    for m in e.get("media_content", []) or []:
+        tipo = (m.get("type") or "") + (m.get("medium") or "")
+        u = _img_ok(m.get("url"))
+        if u and ("image" in tipo or urlsplit(u).path.lower().endswith(IMG_ESTENSIONI)):
+            return u
+    for enc in e.get("enclosures", []) or []:
+        if (enc.get("type") or "").startswith("image") and _img_ok(enc.get("href")):
+            return _img_ok(enc["href"])
+    if _img_ok((e.get("image") or {}).get("href")):
+        return _img_ok(e["image"]["href"])
+    corpo = " ".join([e.get("summary", "")] + [c.get("value", "") for c in e.get("content", []) or []])
+    for m in re.finditer(r"<img[^>]+src=[\"']([^\"']+)[\"']", corpo, re.I):
+        u = _img_ok(m.group(1))
+        if u and not re.search(r"(pixel|tracking|feeds\.feedburner|1x1|spacer)", u, re.I):
+            return u
+    return _img_ok((d.feed.get("image") or {}).get("href"))
+
+
 def leggi_rss(fonte: dict) -> list[dict]:
     d = feedparser.parse(scarica(fonte["url"]))
     if not d.entries and d.get("bozo"):
@@ -188,7 +223,8 @@ def leggi_rss(fonte: dict) -> list[dict]:
         else:
             dominio = urlsplit(e.get("link", "")).netloc
         voci.append(dict(titolo=titolo, url=link_voce(e, d), testo=e.get("summary", ""),
-                         ts=ts, fonte_nome=nome, dominio=dominio.removeprefix("www.")))
+                         ts=ts, fonte_nome=nome, dominio=dominio.removeprefix("www."),
+                         img="" if fonte.get("gnews") else immagine_voce(e, d)))  # Google News non ha immagini vere
     return voci
 
 
@@ -231,6 +267,8 @@ def raccogli_fonte(fonte: dict, cfg: dict) -> tuple[str, list[dict], str | None,
             ts=v["ts"],
             p=1 if primaria else 0,
         )
+        if v.get("img"):
+            voce["img"] = v["img"]
         out.append(voce)
     return fonte["id"], out, None, info
 
@@ -260,6 +298,9 @@ def fondi(nuove: list[dict], vecchie: list[dict]) -> list[dict]:
     per_id: dict[str, dict] = {}
     for v in tutte:
         if v["id"] in per_id:
+            gia = per_id[v["id"]]
+            if v.get("img") and not gia.get("img"):
+                gia["img"] = v["img"]
             continue
         pw = parole(v["t"])
         doppio = None
@@ -276,6 +317,8 @@ def fondi(nuove: list[dict], vecchie: list[dict]) -> list[dict]:
             if v["f"] != doppio["f"] and v["f"] not in [a[0] for a in alt] and len(alt) < 5:
                 alt.append([v["f"], v["u"]])
             doppio["k"] = list(dict.fromkeys(doppio["k"] + v["k"]))[:4]
+            if v.get("img") and not doppio.get("img"):  # la voce tenuta prende l'immagine del doppione
+                doppio["img"] = v["img"]
             per_id[v["id"]] = doppio
             continue
         v = {**v, "_pw": pw}
@@ -307,7 +350,7 @@ def main() -> int:
                errori={k: v for k, v in stato.items() if isinstance(v, str)}, voci=voci)
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     Path(args.out).write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    print(f"voci={len(voci)} nuove={len(nuove)} fonti_ok={ok}/{len(stato)}")
+    print(f"voci={len(voci)} nuove={len(nuove)} fonti_ok={ok}/{len(stato)} con_immagine={sum(1 for v in voci if v.get('img'))}")
     for k, v in stato.items():
         i = dettagli[k]
         if not i:

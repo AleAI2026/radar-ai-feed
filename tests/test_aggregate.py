@@ -102,4 +102,27 @@ vb = dict(voci[0], id="v2", c="finanziari", t="JPMorgan analysts upgrade Broadco
 assert sorted(v["c"] for v in A.fondi([], [vh, vb])) == ["banche", "hedge"]
 assert "finanziari" not in A.PERSONE and "andreessen" not in A.PERSONE["leader"]
 assert not set(A.PERSONE["hedge"]) & set(A.PERSONE["banche"])
+# Anteprime: media:thumbnail, enclosure immagine, <img> nel testo, copertina del podcast; mai da Google News.
+FEED_IMG = (b'<?xml version="1.0"?><rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/" '
+            b'xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd"><channel><title>x</title>'
+            b'<itunes:image href="https://cdn.es/copertina.jpg"/>'
+            + "".join(
+                f"<item><title>AI chip news {i}</title><link>https://es.it/{i}</link><pubDate>{formatdate(ORA - 3600)}</pubDate>{x}</item>"
+                for i, x in enumerate([
+                    '<media:thumbnail url="https://img.es/a.jpg"/>',
+                    '<enclosure url="https://img.es/b.png" type="image/png" length="1"/>',
+                    '<description>&lt;img src="https://img.es/c.webp"&gt; testo</description>',
+                    '<description>&lt;img src="http://img.es/insicuro.jpg"&gt;</description>',
+                ])).encode()
+            + b"</channel></rss>")
+A.scarica = lambda url, headers=None: FEED_IMG
+_, vi, _, _ = A.raccogli_fonte({"id": "i", "nome": "Es", "url": "u", "cat": "podcast"}, cfg_f)
+assert [v.get("img") for v in sorted(vi, key=lambda v: v["t"])] == [
+    "https://img.es/a.jpg", "https://img.es/b.png", "https://img.es/c.webp", "https://cdn.es/copertina.jpg"], vi
+_, vg, _, _ = A.raccogli_fonte({"id": "g", "nome": "Google News", "url": "u", "cat": "testate", "gnews": True}, cfg_f)
+assert not any("img" in v for v in vg)
+# Fusione: la voce tenuta eredita l'immagine del doppione.
+senza = dict(voci[0], id="s1", p=1, c="testate", t="Nvidia halts China shipments of four AI chips now")
+con = dict(senza, id="s2", p=0, f="Altra", img="https://img.es/d.jpg")
+assert A.fondi([senza, con], [])[0].get("img") == "https://img.es/d.jpg"
 print("OK", len(voci), "voci")
