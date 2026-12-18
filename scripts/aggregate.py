@@ -277,7 +277,7 @@ def raccogli_fonte(fonte: dict, cfg: dict) -> tuple[str, list[dict], str | None,
 # Il feed di Google News non ha immagini e i suoi link non portano direttamente all'articolo:
 # si decodifica il link (come fa la pagina di Google News), poi si legge og:image dall'articolo.
 MAX_COPERTINE = 80          # articoli tentati per run
-ORE_COPERTINE = 12          # solo notizie uscite nelle ultime ore
+ORE_COPERTINE = 24          # solo notizie uscite nelle ultime ore
 TEMPO_COPERTINE = 90        # secondi massimi per tutta la fase
 COPERTINE_SALTA = {"bloomberg", "the wall street journal", "wsj", "financial times", "barron's",
                    "the new york times", "the economist", "the information"}  # paywall che bloccano sempre
@@ -330,10 +330,12 @@ def copertina(v: dict) -> tuple[str, str]:
 
 
 def aggiungi_copertine(voci: list[dict]) -> dict:
-    """Aggiunge l'immagine (e il link diretto) alle voci Google News recenti delle testate primarie."""
+    """Aggiunge l'immagine (e il link diretto) alle voci Google News recenti di tutte le testate,
+    prima le primarie e poi le piu' recenti. Le testate escluse dalla raccolta non arrivano fin qui."""
     limite = time.time() - ORE_COPERTINE * 3600
-    scelte = [v for v in voci if v.get("p") and not v.get("img") and v["ts"] >= limite
-              and GN_ARTICOLO.match(v["u"]) and v["f"].lower() not in COPERTINE_SALTA][:MAX_COPERTINE]
+    scelte = [v for v in voci if not v.get("img") and v["ts"] >= limite
+              and GN_ARTICOLO.match(v["u"]) and v["f"].lower() not in COPERTINE_SALTA]
+    scelte = sorted(scelte, key=lambda v: (-v.get("p", 0), -v["ts"]))[:MAX_COPERTINE]
     esito = dict(tentate=len(scelte), link=0, immagini=0, errori=0)
     inizio = time.time()
     ex = cf.ThreadPoolExecutor(max_workers=4)

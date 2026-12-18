@@ -157,7 +157,8 @@ vera_cop = A.copertina
 A.copertina = lambda v: ("https://www.reuters.com/vero", "https://img.es/cop.jpg")
 esito = A.aggiungi_copertine(lista)
 A.copertina = vera_cop
-assert esito["tentate"] == 1 and esito["immagini"] == 1, esito  # solo a1: primaria, recente, senza immagine, non paywall
+# a1 e a3 (anche non primaria); escluse a2 (paywall), a4 (oltre 24 ore), a5 (ha gia' l'immagine)
+assert esito["tentate"] == 2 and esito["immagini"] == 2, esito
 assert lista[0]["img"] == "https://img.es/cop.jpg" and lista[0]["u"] == "https://www.reuters.com/vero"
 # Al run dopo la stessa notizia torna col link Google: tiene link diretto e immagine.
 di_nuovo = gn("a1", "Reuters")
