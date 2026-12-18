@@ -290,11 +290,12 @@ def decodifica_gnews(url: str) -> str:
     if not m:
         return ""
     gid = m.group(1)
-    pagina = requests.get(f"https://news.google.com/articles/{gid}", headers={"User-Agent": UA}, timeout=10).text
+    rp = requests.get(f"https://news.google.com/articles/{gid}", headers={"User-Agent": UA}, timeout=10)
+    pagina = rp.text
     sg = re.search(r'data-n-a-sg="([^"]+)"', pagina)
     ts = re.search(r'data-n-a-ts="([^"]+)"', pagina)
-    if not (sg and ts):
-        return ""
+    if not (sg and ts):  # di solito Google che limita le richieste (429) o una pagina di consenso
+        raise RuntimeError(f"Google News {rp.status_code}: pagina senza firma ({urlsplit(rp.url).netloc})")
     req = ('["garturlreq",[["X","X",["X","X"],null,null,1,1,"US:en",null,1,null,null,null,null,null,0,1],'
            f'"X","X",1,[1,1,1],1,1,null,0,0,null,0],"{gid}",{ts.group(1)},"{sg.group(1)}"]')
     r = requests.post("https://news.google.com/_/DotsSplashUi/data/batchexecute",
@@ -321,7 +322,7 @@ def copertina(v: dict) -> tuple[str, str]:
     """(indirizzo reale, immagine) per una voce Google News; stringhe vuote se non riesce."""
     reale = decodifica_gnews(v["u"])
     if not reale:
-        return "", ""
+        raise RuntimeError("Google News: risposta senza indirizzo")
     r = requests.get(reale, headers={"User-Agent": UA}, timeout=10, stream=True)
     if not r.ok or "html" not in r.headers.get("content-type", ""):
         return reale, ""
@@ -336,7 +337,7 @@ def aggiungi_copertine(voci: list[dict]) -> dict:
     scelte = [v for v in voci if not v.get("img") and v["ts"] >= limite
               and GN_ARTICOLO.match(v["u"]) and v["f"].lower() not in COPERTINE_SALTA]
     scelte = sorted(scelte, key=lambda v: (-v.get("p", 0), -v["ts"]))[:MAX_COPERTINE]
-    esito = dict(tentate=len(scelte), link=0, immagini=0, errori=0)
+    esito = dict(tentate=len(scelte), link=0, immagini=0, errori=0, motivi={})
     inizio = time.time()
     ex = cf.ThreadPoolExecutor(max_workers=4)
     futuri = {ex.submit(copertina, v): v for v in scelte}
@@ -345,8 +346,10 @@ def aggiungi_copertine(voci: list[dict]) -> dict:
             v = futuri[fut]
             try:
                 reale, img = fut.result()
-            except Exception:
+            except Exception as exc:
                 esito["errori"] += 1
+                motivo = f"{type(exc).__name__}: {str(exc)[:90]}"
+                esito["motivi"][motivo] = esito["motivi"].get(motivo, 0) + 1
                 continue
             if reale:
                 esito["link"] += 1
@@ -438,6 +441,8 @@ def main() -> int:
     cop = aggiungi_copertine(voci)
     print(f"copertine: {cop['immagini']} immagini e {cop['link']} link diretti su {cop['tentate']} notizie tentate,"
           f" {cop['errori']} errori, {cop['secondi']} s")
+    for motivo, n in sorted(cop["motivi"].items(), key=lambda x: -x[1])[:5]:
+        print(f"  copertine, {n}x {motivo}")
 
     ok = sum(1 for v in stato.values() if isinstance(v, int))
     out = dict(agg=ora_utc().strftime("%Y-%m-%dT%H:%M:%SZ"), fonti_ok=ok, fonti_tot=len(stato),
