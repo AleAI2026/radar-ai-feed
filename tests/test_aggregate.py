@@ -74,7 +74,7 @@ nv = [v for v in voci if "Nvidia halts" in v["t"]]
 assert len(nv) == 1 and nv[0]["alt"], "doppione non fuso"
 assert nv[0]["k"] == ["NVDA"]
 gs = [v for v in voci if "Goldman" in v["t"]][0]
-assert gs["c"] == "banche" and gs["f"] == "Bloomberg" and gs["p"] == 1 and "ANT" in gs["k"], gs
+assert gs["c"] == "finanziari" and gs["f"] == "Bloomberg" and gs["p"] == 1 and "ANT" in gs["k"], gs
 assert gs["t"].endswith("target"), "suffisso testata non tolto"
 assert "rotta" in errori
 # Fusione con un feed precedente: nessun doppione e ordine per data.
@@ -88,4 +88,15 @@ assert all(f.get("url", "").startswith("https://") for f in reale["fonti"]), "fo
 assert [f["id"] for f in reale["fonti"] if f["cat"] == "social"] == ["hn"]
 assert len({f["id"] for f in reale["fonti"]}) == len(reale["fonti"]), "id duplicati"
 assert not hasattr(A, "leggi_reddit") and not hasattr(A, "reddit_token")
+# Categoria finanziari: fondi e investitori, e rinomina delle voci "banche" gia' pubblicate.
+cfg_f = {"fonti_scartate": [], "testate_primarie": []}
+A.scarica = lambda url, headers=None: rss([
+    ("Michael Burry bets against Nvidia with new puts", "https://x.com/burry", "", 3, ""),
+    ("Andreessen Horowitz raises $15 billion for AI funds", "https://x.com/a16z", "", 3, ""),
+])
+_, vf, _, _ = A.raccogli_fonte({"id": "t", "nome": "CNBC", "url": "u", "cat": "testate"}, cfg_f)
+assert [v["c"] for v in vf] == ["finanziari", "finanziari"], vf
+vecchia = dict(voci[0], id="vecchia", c="banche", t="Titolo del tutto diverso per non fondersi mai")
+assert [v["c"] for v in A.fondi([], [vecchia])] == ["finanziari"]
+assert "banche" not in A.PERSONE and "andreessen" not in A.PERSONE["leader"]
 print("OK", len(voci), "voci")
