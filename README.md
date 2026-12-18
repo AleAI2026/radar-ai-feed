@@ -3,7 +3,7 @@
 Feed di notizie su AI e titoli AI: si aggiorna ogni 15 minuti e si scorre come un'app sul telefono.
 
 - **Sito:** https://aleai2026.github.io/radar-ai-feed/ (su Android: menu di Chrome → *Aggiungi a schermata Home*)
-- **Fonti:** `sources.json` (blog ufficiali, CNBC, The Verge, TechCrunch, Yahoo Finance, Google News per persone, banche e hedge fund, blog di a16z, Substack di Michael Burry, podcast, Stratechery, Hacker News). X e Reddit sono esclusi.
+- **Fonti:** `sources.json` (blog ufficiali, CNBC, The Verge, TechCrunch, Yahoo Finance, Google News per persone, banche e hedge fund, blog di a16z, Google News su Michael Burry, podcast, Stratechery, Hacker News). X e Reddit sono esclusi.
 - **Raccolta:** `scripts/aggregate.py`, lanciato da `.github/workflows/feed.yml` ogni 15 minuti. Fonde il feed già pubblicato con le notizie nuove, toglie i doppioni e tiene 7 giorni.
 - **Pubblicazione:** il workflow ha due job, `build` (raccolta, segnali, artefatto del sito) e `deploy` (GitHub Pages, con un secondo tentativo dopo 30 secondi se il primo fallisce).
 - **Keepalive:** GitHub disattiva i workflow pianificati dei repository pubblici dopo 60 giorni senza attività, e "Aggiorna feed" non fa commit. `.github/workflows/keepalive.yml` gira il 1° di ogni mese e, se l'ultimo commit su `main` ha più di 45 giorni, aggiorna `.github/keepalive` con la data. È l'unico workflow con permesso di scrittura sul codice (`contents: write`); il lancio manuale con *forza* fa il commit comunque.

@@ -22,7 +22,7 @@
     {"id": "gn-banche", "nome": "Google News", "url": "https://news.google.com/rss/search?q=(%22Goldman+Sachs%22+OR+%22Morgan+Stanley%22+OR+JPMorgan+OR+Dimon+OR+%22Bank+of+America%22+OR+BofA+OR+Bernstein)+(AI+OR+Nvidia+OR+semiconductor+OR+capex+OR+%22price+target%22)+when:2d&hl=en-US&gl=US&ceid=US:en", "cat": "banche", "gnews": true},
     {"id": "gn-fondi", "nome": "Google News", "url": "https://news.google.com/rss/search?q=(%22Michael+Burry%22+OR+Ackman+OR+Dalio+OR+Bridgewater+OR+Citadel+OR+%22Ken+Griffin%22+OR+Druckenmiller+OR+Tepper+OR+%22Cathie+Wood%22+OR+%22Andreessen+Horowitz%22+OR+a16z+OR+Coatue+OR+%22Tiger+Global%22+OR+%22hedge+fund%22)+(AI+OR+Nvidia+OR+stake+OR+short+OR+bet+OR+stocks+OR+13F)+when:2d&hl=en-US&gl=US&ceid=US:en", "cat": "hedge", "gnews": true},
     {"id": "a16z", "nome": "Andreessen Horowitz", "url": "https://www.a16z.news/feed", "cat": "hedge", "primaria": true},
-    {"id": "burry", "nome": "Michael Burry", "url": "https://michaeljburry.substack.com/feed", "cat": "hedge", "primaria": true},
+    {"id": "gn-burry", "nome": "Google News", "url": "https://news.google.com/rss/search?q=(%22Michael+Burry%22+OR+%22Cassandra+Unchained%22)+when:3d&hl=en-US&gl=US&ceid=US:en", "cat": "hedge", "gnews": true},
 
     {"id": "allin", "nome": "All-In", "url": "https://allinchamathjason.libsyn.com/rss", "cat": "podcast", "primaria": true},
     {"id": "dwarkesh", "nome": "Dwarkesh Patel", "url": "https://www.dwarkesh.com/feed", "cat": "podcast", "primaria": true},
