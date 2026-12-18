@@ -21,8 +21,8 @@
     {"id": "gn-leader", "nome": "Google News", "url": "https://news.google.com/rss/search?q=(%22Jensen+Huang%22+OR+%22Satya+Nadella%22+OR+%22Sundar+Pichai%22+OR+Zuckerberg+OR+%22Lisa+Su%22+OR+%22Peter+Thiel%22+OR+%22Marc+Andreessen%22+OR+%22Masayoshi+Son%22+OR+(Musk+AND+(xAI+OR+Grok+OR+AI)))+when:2d&hl=en-US&gl=US&ceid=US:en", "cat": "leader", "gnews": true},
     {"id": "gn-finanziari", "nome": "Google News", "url": "https://news.google.com/rss/search?q=(%22Goldman+Sachs%22+OR+%22Morgan+Stanley%22+OR+JPMorgan+OR+Dimon+OR+%22Bank+of+America%22+OR+BofA+OR+Bernstein)+(AI+OR+Nvidia+OR+semiconductor+OR+capex+OR+%22price+target%22)+when:2d&hl=en-US&gl=US&ceid=US:en", "cat": "finanziari", "gnews": true},
     {"id": "gn-fondi", "nome": "Google News", "url": "https://news.google.com/rss/search?q=(%22Michael+Burry%22+OR+Ackman+OR+Dalio+OR+Bridgewater+OR+Citadel+OR+%22Ken+Griffin%22+OR+Druckenmiller+OR+Tepper+OR+%22Cathie+Wood%22+OR+%22Andreessen+Horowitz%22+OR+a16z+OR+Coatue+OR+%22Tiger+Global%22+OR+%22hedge+fund%22)+(AI+OR+Nvidia+OR+stake+OR+short+OR+bet+OR+stocks+OR+13F)+when:2d&hl=en-US&gl=US&ceid=US:en", "cat": "finanziari", "gnews": true},
-    {"id": "a16z", "nome": "Andreessen Horowitz", "url": "https://a16z.com/feed/", "cat": "finanziari", "primaria": true},
-    {"id": "burry", "nome": "Michael Burry", "url": "https://michaelburry.substack.com/feed", "cat": "finanziari", "primaria": true},
+    {"id": "a16z", "nome": "Andreessen Horowitz", "url": "https://www.a16z.news/feed", "cat": "finanziari", "primaria": true},
+    {"id": "burry", "nome": "Michael Burry", "url": "https://michaeljburry.substack.com/feed", "cat": "finanziari", "primaria": true},
 
     {"id": "allin", "nome": "All-In", "url": "https://allinchamathjason.libsyn.com/rss", "cat": "podcast", "primaria": true},
     {"id": "dwarkesh", "nome": "Dwarkesh Patel", "url": "https://www.dwarkesh.com/feed", "cat": "podcast", "primaria": true},
