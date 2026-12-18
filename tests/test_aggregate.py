@@ -125,4 +125,42 @@ assert not any("img" in v for v in vg)
 senza = dict(voci[0], id="s1", p=1, c="testate", t="Nvidia halts China shipments of four AI chips now")
 con = dict(senza, id="s2", p=0, f="Altra", img="https://img.es/d.jpg")
 assert A.fondi([senza, con], [])[0].get("img") == "https://img.es/d.jpg"
+# Copertine Google News: og:image, decodifica del link, scelta delle voci e conservazione tra un run e l'altro.
+assert A.og_image('<meta property="og:image" content="https://img.es/og.jpg">') == "https://img.es/og.jpg"
+assert A.og_image('<meta content="https://img.es/tw.jpg" name="twitter:image">') == "https://img.es/tw.jpg"
+assert A.og_image('<meta property="og:image" content="http://img.es/no.jpg">') == ""
+
+
+class Risposta:
+    def __init__(self, text):
+        self.text = text
+        self.ok = True
+
+    def raise_for_status(self):
+        pass
+
+
+vere_get, vere_post = A.requests.get, A.requests.post
+A.requests.get = lambda url, **kw: Risposta('<c-wiz data-n-a-sg="FIRMA" data-n-a-ts="1797500000"></c-wiz>')
+interno = json.dumps(["garturlres", "https://www.reuters.com/tech/articolo", 1])
+A.requests.post = lambda url, **kw: Risposta(")]}'\n\n" + json.dumps([["wrb.fr", "Fbv4je", interno, None, None, None, "generic"]]))
+assert A.decodifica_gnews("https://news.google.com/rss/articles/CBMiABC123?oc=5") == "https://www.reuters.com/tech/articolo"
+assert A.decodifica_gnews("https://www.cnbc.com/x") == ""
+A.requests.get, A.requests.post = vere_get, vere_post
+
+recente = int(time.time()) - 3600
+gn = lambda i, f, **kw: dict(id=i, t=f"Titolo diverso numero {i}", s="", u=f"https://news.google.com/rss/articles/CB{i}", f=f,
+                            c="testate", k=[], ts=kw.get("ts", recente), p=kw.get("p", 1))
+lista = [gn("a1", "Reuters"), gn("a2", "Bloomberg"), gn("a3", "Reuters", p=0), gn("a4", "CNBC", ts=recente - 86400),
+         dict(gn("a5", "CNBC"), img="https://img.es/gia.jpg")]
+vera_cop = A.copertina
+A.copertina = lambda v: ("https://www.reuters.com/vero", "https://img.es/cop.jpg")
+esito = A.aggiungi_copertine(lista)
+A.copertina = vera_cop
+assert esito["tentate"] == 1 and esito["immagini"] == 1, esito  # solo a1: primaria, recente, senza immagine, non paywall
+assert lista[0]["img"] == "https://img.es/cop.jpg" and lista[0]["u"] == "https://www.reuters.com/vero"
+# Al run dopo la stessa notizia torna col link Google: tiene link diretto e immagine.
+di_nuovo = gn("a1", "Reuters")
+tenuta = [v for v in A.fondi([di_nuovo], [lista[0]]) if v["id"] == "a1"][0]
+assert tenuta["u"] == "https://www.reuters.com/vero" and tenuta["img"] == "https://img.es/cop.jpg", tenuta
 print("OK", len(voci), "voci")

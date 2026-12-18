@@ -273,6 +273,93 @@ def raccogli_fonte(fonte: dict, cfg: dict) -> tuple[str, list[dict], str | None,
     return fonte["id"], out, None, info
 
 
+# --- Copertine per le notizie Google News delle testate primarie ---
+# Il feed di Google News non ha immagini e i suoi link non portano direttamente all'articolo:
+# si decodifica il link (come fa la pagina di Google News), poi si legge og:image dall'articolo.
+MAX_COPERTINE = 30          # articoli tentati per run
+ORE_COPERTINE = 12          # solo notizie uscite nelle ultime ore
+TEMPO_COPERTINE = 90        # secondi massimi per tutta la fase
+COPERTINE_SALTA = {"bloomberg", "the wall street journal", "wsj", "financial times", "barron's",
+                   "the new york times", "the economist", "the information"}  # paywall che bloccano sempre
+GN_ARTICOLO = re.compile(r"^https://news\.google\.com/(?:rss/)?articles/([A-Za-z0-9_-]+)")
+
+
+def decodifica_gnews(url: str) -> str:
+    """Indirizzo reale dell'articolo dietro un link news.google.com/rss/articles/..."""
+    m = GN_ARTICOLO.match(url)
+    if not m:
+        return ""
+    gid = m.group(1)
+    pagina = requests.get(f"https://news.google.com/articles/{gid}", headers={"User-Agent": UA}, timeout=10).text
+    sg = re.search(r'data-n-a-sg="([^"]+)"', pagina)
+    ts = re.search(r'data-n-a-ts="([^"]+)"', pagina)
+    if not (sg and ts):
+        return ""
+    req = ('["garturlreq",[["X","X",["X","X"],null,null,1,1,"US:en",null,1,null,null,null,null,null,0,1],'
+           f'"X","X",1,[1,1,1],1,1,null,0,0,null,0],"{gid}",{ts.group(1)},"{sg.group(1)}"]')
+    r = requests.post("https://news.google.com/_/DotsSplashUi/data/batchexecute",
+                      data={"f.req": json.dumps([[["Fbv4je", req, None, "generic"]]])},
+                      headers={"User-Agent": UA, "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8"},
+                      timeout=10)
+    r.raise_for_status()
+    dati = json.loads(r.text.split("\n\n")[1])
+    reale = json.loads(dati[0][2])[1]
+    return reale if isinstance(reale, str) and reale.startswith("https://") else ""
+
+
+def og_image(pagina: str) -> str:
+    for nome in ("og:image", "twitter:image", "og:image:url"):
+        for pat in (rf'<meta[^>]+(?:property|name)=["\']{re.escape(nome)}["\'][^>]*content=["\']([^"\']+)',
+                    rf'<meta[^>]+content=["\']([^"\']+)["\'][^>]*(?:property|name)=["\']{re.escape(nome)}["\']'):
+            m = re.search(pat, pagina, re.I)
+            if m and _img_ok(m.group(1)):
+                return _img_ok(m.group(1))
+    return ""
+
+
+def copertina(v: dict) -> tuple[str, str]:
+    """(indirizzo reale, immagine) per una voce Google News; stringhe vuote se non riesce."""
+    reale = decodifica_gnews(v["u"])
+    if not reale:
+        return "", ""
+    r = requests.get(reale, headers={"User-Agent": UA}, timeout=10, stream=True)
+    if not r.ok or "html" not in r.headers.get("content-type", ""):
+        return reale, ""
+    pagina = r.raw.read(400_000, decode_content=True).decode(r.encoding or "utf-8", "replace")
+    return reale, og_image(pagina)
+
+
+def aggiungi_copertine(voci: list[dict]) -> dict:
+    """Aggiunge l'immagine (e il link diretto) alle voci Google News recenti delle testate primarie."""
+    limite = time.time() - ORE_COPERTINE * 3600
+    scelte = [v for v in voci if v.get("p") and not v.get("img") and v["ts"] >= limite
+              and GN_ARTICOLO.match(v["u"]) and v["f"].lower() not in COPERTINE_SALTA][:MAX_COPERTINE]
+    esito = dict(tentate=len(scelte), link=0, immagini=0, errori=0)
+    inizio = time.time()
+    ex = cf.ThreadPoolExecutor(max_workers=4)
+    futuri = {ex.submit(copertina, v): v for v in scelte}
+    try:
+        for fut in cf.as_completed(futuri, timeout=TEMPO_COPERTINE):
+            v = futuri[fut]
+            try:
+                reale, img = fut.result()
+            except Exception:
+                esito["errori"] += 1
+                continue
+            if reale:
+                esito["link"] += 1
+                v["u"] = reale  # link diretto all'articolo; l'id resta quello del link Google
+            if img:
+                esito["immagini"] += 1
+                v["img"] = img
+    except cf.TimeoutError:
+        esito["errori"] += sum(1 for f in futuri if not f.done())
+    finally:
+        ex.shutdown(wait=False, cancel_futures=True)
+    esito["secondi"] = round(time.time() - inizio)
+    return esito
+
+
 def carica_precedente(sorgente: str | None) -> list[dict]:
     if not sorgente:
         return []
@@ -301,6 +388,8 @@ def fondi(nuove: list[dict], vecchie: list[dict]) -> list[dict]:
             gia = per_id[v["id"]]
             if v.get("img") and not gia.get("img"):
                 gia["img"] = v["img"]
+            if GN_ARTICOLO.match(gia["u"]) and not GN_ARTICOLO.match(v["u"]):
+                gia["u"] = v["u"]  # tiene il link diretto trovato in un run precedente
             continue
         pw = parole(v["t"])
         doppio = None
@@ -344,6 +433,9 @@ def main() -> int:
             stato[fid] = err or len(voci)
             dettagli[fid] = info
     voci = fondi(nuove, carica_precedente(args.precedente))
+    cop = aggiungi_copertine(voci)
+    print(f"copertine: {cop['immagini']} immagini e {cop['link']} link diretti su {cop['tentate']} notizie tentate,"
+          f" {cop['errori']} errori, {cop['secondi']} s")
 
     ok = sum(1 for v in stato.values() if isinstance(v, int))
     out = dict(agg=ora_utc().strftime("%Y-%m-%dT%H:%M:%SZ"), fonti_ok=ok, fonti_tot=len(stato),
