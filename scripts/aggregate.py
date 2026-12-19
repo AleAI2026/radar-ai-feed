@@ -376,6 +376,15 @@ def carica_precedente(sorgente: str | None) -> list[dict]:
         return []
 
 
+def da_scartare(v: dict, scartate: tuple[str, ...]) -> bool:
+    """Voce gia' pubblicata che viene da un dominio escluso: per link diretto o per nome della testata
+    ("journalarta.com" oppure "Journal Arta")."""
+    dominio = urlsplit(v.get("u", "")).netloc.lower().removeprefix("www.")
+    nome = v.get("f", "").lower()
+    compatto = re.sub(r"[^a-z0-9]", "", nome)
+    return any(dominio.endswith(d) or nome == d or compatto == d.split(".")[0] for d in scartate)
+
+
 def fondi(nuove: list[dict], vecchie: list[dict]) -> list[dict]:
     """Toglie i doppioni: stesso link, oppure titoli quasi uguali entro 36 ore.
     La voce che resta e' la piu' autorevole; le altre testate finiscono in 'alt'."""
@@ -437,7 +446,12 @@ def main() -> int:
             nuove += voci
             stato[fid] = err or len(voci)
             dettagli[fid] = info
-    voci = fondi(nuove, carica_precedente(args.precedente))
+    scartate = tuple(cfg["fonti_scartate"])
+    precedenti = carica_precedente(args.precedente)
+    tolte = [v for v in precedenti if da_scartare(v, scartate)]
+    if tolte:
+        print(f"tolte dal feed precedente {len(tolte)} voci di domini esclusi")
+    voci = fondi(nuove, [v for v in precedenti if v not in tolte])
     cop = aggiungi_copertine(voci)
     print(f"copertine: {cop['immagini']} immagini e {cop['link']} link diretti su {cop['tentate']} notizie tentate,"
           f" {cop['errori']} errori, {cop['secondi']} s")

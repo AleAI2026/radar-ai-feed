@@ -164,4 +164,11 @@ assert lista[0]["img"] == "https://img.es/cop.jpg" and lista[0]["u"] == "https:/
 di_nuovo = gn("a1", "Reuters")
 tenuta = [v for v in A.fondi([di_nuovo], [lista[0]]) if v["id"] == "a1"][0]
 assert tenuta["u"] == "https://www.reuters.com/vero" and tenuta["img"] == "https://img.es/cop.jpg", tenuta
+# Domini esclusi: anche le voci gia' pubblicate vengono tolte.
+esclusi = tuple(json.loads((A.ROOT / "sources.json").read_text())["fonti_scartate"])
+assert "journalarta.com" in esclusi and "rocknloadmag.com" in esclusi
+assert A.da_scartare({"u": "https://www.journalarta.com/x", "f": "Qualcosa"}, esclusi)
+assert A.da_scartare({"u": "https://news.google.com/rss/articles/x", "f": "Rock N Load Mag"}, esclusi)
+assert A.da_scartare({"u": "https://news.google.com/rss/articles/x", "f": "journalarta.com"}, esclusi)
+assert not A.da_scartare({"u": "https://www.reuters.com/x", "f": "Reuters"}, esclusi)
 print("OK", len(voci), "voci")
