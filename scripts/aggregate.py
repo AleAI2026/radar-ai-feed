@@ -12,6 +12,7 @@ import concurrent.futures as cf
 import hashlib
 import html
 import json
+import os
 import re
 import sys
 import time
@@ -356,13 +357,13 @@ def copertina(v: dict) -> tuple[str, str, bool]:
     return reale, og_image(pagina), pagina_a_pagamento(pagina)
 
 
-def aggiungi_copertine(voci: list[dict]) -> dict:
+def aggiungi_copertine(voci: list[dict], con_gn: bool = True) -> dict:
     """Apre gli articoli recenti non ancora controllati: link diretto per Google News, immagine se manca,
     e se l'articolo e' a pagamento. Prima le notizie Google News senza immagine, poi le primarie, poi le piu' recenti.
     Le testate escluse dalla raccolta non arrivano fin qui; quelle sempre a pagamento non si aprono."""
     limite = time.time() - ORE_COPERTINE * 3600
     scelte = [v for v in voci if v["ts"] >= limite and not v.get("ck") and v["c"] != "social"
-              and not a_pagamento(v["f"], v["u"])]
+              and not a_pagamento(v["f"], v["u"]) and (con_gn or not GN_ARTICOLO.match(v["u"]))]
     scelte = sorted(scelte, key=lambda v: (-(bool(GN_ARTICOLO.match(v["u"])) and not v.get("img")),
                                            -v.get("p", 0), -v["ts"]))[:MAX_COPERTINE]
     esito = dict(tentate=len(scelte), link=0, immagini=0, pagamento=0, errori=0, motivi={})
@@ -397,15 +398,31 @@ def aggiungi_copertine(voci: list[dict]) -> dict:
     return esito
 
 
-def carica_precedente(sorgente: str | None) -> list[dict]:
+def carica_precedente(sorgente: str | None) -> dict:
+    """Il feed pubblicato dal run precedente (voci e campi di servizio come gn_agg); {} se non c'e'."""
     if not sorgente:
-        return []
+        return {}
     try:
         dati = scarica(sorgente + f"?t={int(time.time())}") if sorgente.startswith("http") else Path(sorgente).read_bytes()
-        return json.loads(dati).get("voci", [])
+        return json.loads(dati)
     except Exception as exc:
         print(f"[avviso] feed precedente non letto: {exc}", file=sys.stderr)
-        return []
+        return {}
+
+
+# Google News limita le richieste (429) se lo si interroga a ogni run: le sue ricerche si leggono al massimo
+# una volta ogni GNEWS_MINUTI; nei run intermedi restano le notizie gia' raccolte (feed precedente).
+GNEWS_MINUTI = int(os.environ.get("RADAR_GNEWS_MINUTI", "55"))
+
+
+def leggere_gnews(gn_agg: str | None, adesso: float) -> bool:
+    if not gn_agg:
+        return True
+    try:
+        ultimo = datetime.strptime(gn_agg, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc).timestamp()
+    except ValueError:
+        return True
+    return adesso - ultimo >= GNEWS_MINUTI * 60
 
 
 def da_scartare(v: dict, scartate: tuple[str, ...]) -> bool:
@@ -526,19 +543,32 @@ def main() -> int:
     args = ap.parse_args()
 
     cfg = json.loads((ROOT / "sources.json").read_text(encoding="utf-8"))
+    prec = carica_precedente(args.precedente)
+    adesso = time.time()
+    gn_agg = prec.get("gn_agg")
+    con_gn = leggere_gnews(gn_agg, adesso)
+    if con_gn:
+        gn_agg = ora_utc().strftime("%Y-%m-%dT%H:%M:%SZ")
+        print(f"google news: letto in questo run (ogni {GNEWS_MINUTI} min al massimo)")
+    else:
+        print(f"google news: saltato, ultima lettura {gn_agg}; nuovo giro dopo {GNEWS_MINUTI} min")
+    da_leggere = [f for f in cfg["fonti"] if con_gn or not f.get("gnews")]
+    saltate = [f["id"] for f in cfg["fonti"] if f not in da_leggere]
     nuove, stato, dettagli = [], {}, {}
     with cf.ThreadPoolExecutor(max_workers=8) as ex:
-        for fid, voci, err, info in ex.map(lambda f: raccogli_fonte(f, cfg), cfg["fonti"]):
+        for fid, voci, err, info in ex.map(lambda f: raccogli_fonte(f, cfg), da_leggere):
             nuove += voci
             stato[fid] = err or len(voci)
             dettagli[fid] = info
+    for fid in saltate:  # non sono in errore: le loro notizie arrivano dal feed precedente
+        stato[fid], dettagli[fid] = 0, {"saltata": True}
     scartate = tuple(cfg["fonti_scartate"])
-    precedenti = carica_precedente(args.precedente)
+    precedenti = prec.get("voci", [])
     tolte = [v for v in precedenti if da_scartare(v, scartate)]
     if tolte:
         print(f"tolte dal feed precedente {len(tolte)} voci di domini esclusi")
     voci = fondi(nuove, [v for v in precedenti if v not in tolte])
-    cop = aggiungi_copertine(voci)
+    cop = aggiungi_copertine(voci, con_gn)
     print(f"copertine: {cop['immagini']} immagini e {cop['link']} link diretti su {cop['tentate']} notizie tentate,"
           f" {cop['errori']} errori, {cop['secondi']} s")
     for motivo, n in sorted(cop["motivi"].items(), key=lambda x: -x[1])[:5]:
@@ -555,12 +585,15 @@ def main() -> int:
 
     ok = sum(1 for v in stato.values() if isinstance(v, int))
     out = dict(agg=ora_utc().strftime("%Y-%m-%dT%H:%M:%SZ"), fonti_ok=ok, fonti_tot=len(stato),
-               errori={k: v for k, v in stato.items() if isinstance(v, str)}, voci=voci)
+               errori={k: v for k, v in stato.items() if isinstance(v, str)}, gn_agg=gn_agg, voci=voci)
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     Path(args.out).write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"voci={len(voci)} nuove={len(nuove)} fonti_ok={ok}/{len(stato)} con_immagine={sum(1 for v in voci if v.get('img'))}")
     for k, v in stato.items():
         i = dettagli[k]
+        if i.get("saltata"):
+            print(f"  {k}: saltata (Google News letto alle {gn_agg[11:16]} UTC)")
+            continue
         if not i:
             print(f"  {k}: {v}")
             continue

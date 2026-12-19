@@ -188,6 +188,11 @@ assert A.segna_pagamento(sola) == (1, 0) and "ul" not in sola[0] and sola[0]["pw
 vg = [dict(ft, id="p8", f="The Verge", u="https://www.theverge.com/x", pw=1), dict(ft, id="p7", f="Yahoo Finance", u="https://finance.yahoo.com/x", pw=1),
       dict(ft, id="p6", f="TradingView", u="https://news.google.com/rss/articles/x", pw=1), dict(ft, id="p5", f="PYMNTS.com", u="https://www.pymnts.com/x", pw=1)]
 assert A.segna_pagamento(vg) == (0, 0) and not any(v.get("pw") for v in vg)
+# Google News al massimo una volta ogni GNEWS_MINUTI.
+assert A.leggere_gnews(None, time.time()) and A.leggere_gnews("rotto", time.time())
+t0 = A.datetime(2026, 12, 19, 12, 0, tzinfo=A.timezone.utc).timestamp()
+assert not A.leggere_gnews("2026-12-19T12:00:00Z", t0 + 30 * 60)
+assert A.leggere_gnews("2026-12-19T12:00:00Z", t0 + 55 * 60)
 # Loghi ripetuti e intestazioni attaccate agli estratti.
 logo = "https://s.yimg.com/logo.png"
 yv = [dict(id=f"y{i}", c="testate", img=logo, s="Key TakeawaysAdvanced Micro Devices (AMD) could benefit") for i in range(3)]
