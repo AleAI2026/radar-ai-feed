@@ -505,6 +505,9 @@ def main() -> int:
     chiuse, gratis = segna_pagamento(voci)
     print(f"pagamento: {cop['pagamento']} trovati aprendo gli articoli; {chiuse} voci a pagamento,"
           f" {gratis} con la stessa notizia su una testata gratuita")
+    for v in sorted((v for v in voci if v.get("pw")), key=lambda v: -v["ts"])[:25]:
+        print(f"  a pagamento: {v['f']} | {time.strftime('%d/%m %H:%M', time.gmtime(v['ts']))} UTC | "
+              f"{'gratis su ' + v['fl'] if v.get('ul') else 'solo originale'} | {v['t'][:70]}")
 
     ok = sum(1 for v in stato.values() if isinstance(v, int))
     out = dict(agg=ora_utc().strftime("%Y-%m-%dT%H:%M:%SZ"), fonti_ok=ok, fonti_tot=len(stato),
