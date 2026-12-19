@@ -978,7 +978,7 @@ function renderImpostazioni() {
   const prova = st.feed?.voci.find(v => v.img && v.s) || st.feed?.voci[0];
   const nasc = [...st.nasc.cat.map(x => ["cat", x, NOME[x] || x, "categoria"]), ...st.nasc.fonti.map(x => ["fonti", x, x, "fonte"])];
   $("imp-c").innerHTML = `<h1 class="v-tit">Impostazioni</h1>
-  <p class="nota">Versione dell'app: <b>v11</b> · feed del ${st.feed?.agg ? new Date(st.feed.agg).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" }) : "–"}</p>
+  <p class="nota">Versione dell'app: <b>v12</b> · feed del ${st.feed?.agg ? new Date(st.feed.agg).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" }) : "–"}</p>
   <p class="nota">Tutto resta su questo dispositivo: niente account, nessun dato inviato. Su un altro telefono usa Esporta e Importa.</p>
   <div class="imp"><h2>Aspetto</h2>
     <div class="campo"><div class="lab">Tema</div>${seg("tema", [["scuro", "Scuro"], ["nero", "Nero OLED"], ["chiaro", "Chiaro"], ["sistema", "Auto"]])}</div>

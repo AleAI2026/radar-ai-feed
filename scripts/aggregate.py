@@ -292,6 +292,16 @@ def a_pagamento(nome: str, url: str) -> bool:
     return (nome or "").lower() in COPERTINE_SALTA or dominio.endswith(PAGAMENTO_DOMINI)
 
 
+# Paywall a contatore o solo sezioni premium: dichiarano "non gratuito" anche articoli che di solito si leggono.
+PAGAMENTO_IGNORA_NOMI = {"the verge", "yahoo finance", "yahoo", "newsweek"}
+PAGAMENTO_IGNORA_DOMINI = ("theverge.com", "finance.yahoo.com", "yahoo.com", "newsweek.com")
+
+
+def lucchetto_ignorato(nome: str, url: str) -> bool:
+    dominio = urlsplit(url or "").netloc.lower().removeprefix("www.")
+    return (nome or "").lower() in PAGAMENTO_IGNORA_NOMI or dominio.endswith(PAGAMENTO_IGNORA_DOMINI)
+
+
 def pagina_a_pagamento(pagina: str) -> bool:
     return bool(ACCESSO_CHIUSO.search(pagina))
 GN_ARTICOLO = re.compile(r"^https://news\.google\.com/(?:rss/)?articles/([A-Za-z0-9_-]+)")
@@ -467,6 +477,8 @@ def segna_pagamento(voci: list[dict]) -> tuple[int, int]:
         v.pop("fl", None)
         if a_pagamento(v["f"], v["u"]):
             v["pw"] = 1
+        elif lucchetto_ignorato(v["f"], v["u"]):
+            v.pop("pw", None)
         if not v.get("pw"):
             continue
         chiuse += 1
