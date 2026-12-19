@@ -414,6 +414,7 @@ def carica_precedente(sorgente: str | None) -> dict:
 # una volta ogni GNEWS_MINUTI; nei run intermedi restano le notizie gia' raccolte (feed precedente).
 GNEWS_MINUTI = int(os.environ.get("RADAR_GNEWS_MINUTI", "55"))
 GNEWS_PAUSA = float(os.environ.get("RADAR_GNEWS_PAUSA", "3"))  # secondi tra una ricerca e l'altra
+GNEWS_ATTESA_429 = float(os.environ.get("RADAR_GNEWS_ATTESA_429", "20"))  # attesa prima di ritentare dopo un 429
 
 
 def leggere_gnews(gn_agg: str | None, adesso: float) -> bool:
@@ -546,24 +547,30 @@ def main() -> int:
     cfg = json.loads((ROOT / "sources.json").read_text(encoding="utf-8"))
     prec = carica_precedente(args.precedente)
     adesso = time.time()
-    gn_agg = prec.get("gn_agg")
-    con_gn = leggere_gnews(gn_agg, adesso)
-    if con_gn:
-        gn_agg = ora_utc().strftime("%Y-%m-%dT%H:%M:%SZ")
-        print(f"google news: letto in questo run (ogni {GNEWS_MINUTI} min al massimo)")
-    else:
-        print(f"google news: saltato, ultima lettura {gn_agg}; nuovo giro dopo {GNEWS_MINUTI} min")
-    da_leggere = [f for f in cfg["fonti"] if con_gn or not f.get("gnews")]
+    # Ultima lettura riuscita di ogni ricerca Google News: una ricerca bloccata (429) si ritenta al run
+    # successivo, quelle riuscite aspettano GNEWS_MINUTI. Il vecchio campo gn_agg vale per tutte.
+    vecchio = prec.get("gn_agg")
+    gn_ultimi = {f["id"]: (prec.get("gn_ultimi") or {}).get(f["id"], vecchio) for f in cfg["fonti"] if f.get("gnews")}
+    da_leggere = [f for f in cfg["fonti"] if not f.get("gnews") or leggere_gnews(gn_ultimi.get(f["id"]), adesso)]
     saltate = [f["id"] for f in cfg["fonti"] if f not in da_leggere]
+    con_gn = any(f.get("gnews") for f in da_leggere)
+    print(f"google news: {'letto' if con_gn else 'saltato'} ({sum(1 for f in da_leggere if f.get('gnews'))} ricerche"
+          f" da leggere, {len(saltate)} lette da meno di {GNEWS_MINUTI} min)")
     nuove, stato, dettagli = [], {}, {}
+    ritentate = []
 
     def leggi_gnews_in_fila(fonti: list[dict]) -> list[tuple]:
-        # Tutte insieme, Google blocca l'ultima della raffica (429): una alla volta, con una pausa.
+        # Una alla volta, con una pausa; dopo un 429 un secondo tentativo, GNEWS_ATTESA_429 secondi piu' tardi.
         esiti = []
         for i, f in enumerate(fonti):
             if i:
                 time.sleep(GNEWS_PAUSA)
-            esiti.append(raccogli_fonte(f, cfg))
+            esito = raccogli_fonte(f, cfg)
+            if esito[2] and "429" in esito[2]:
+                time.sleep(GNEWS_ATTESA_429)
+                esito = raccogli_fonte(f, cfg)
+                ritentate.append(f"{f['id']}={'ok' if not esito[2] else '429'}")
+            esiti.append(esito)
         return esiti
 
     gn = [f for f in da_leggere if f.get("gnews")]
@@ -571,10 +578,15 @@ def main() -> int:
     with cf.ThreadPoolExecutor(max_workers=8) as ex:
         fila = ex.submit(leggi_gnews_in_fila, gn)  # in fila tra loro, in parallelo alle altre fonti
         esiti = list(ex.map(lambda f: raccogli_fonte(f, cfg), altre)) + fila.result()
+    adesso_txt = ora_utc().strftime("%Y-%m-%dT%H:%M:%SZ")
     for fid, voci, err, info in esiti:
         nuove += voci
         stato[fid] = err or len(voci)
         dettagli[fid] = info
+        if fid in gn_ultimi and not err:
+            gn_ultimi[fid] = adesso_txt
+    if ritentate:
+        print(f"google news, secondo tentativo dopo 429: {', '.join(ritentate)}")
     for fid in saltate:  # non sono in errore: le loro notizie arrivano dal feed precedente
         stato[fid], dettagli[fid] = 0, {"saltata": True}
     scartate = tuple(cfg["fonti_scartate"])
@@ -600,14 +612,14 @@ def main() -> int:
 
     ok = sum(1 for v in stato.values() if isinstance(v, int))
     out = dict(agg=ora_utc().strftime("%Y-%m-%dT%H:%M:%SZ"), fonti_ok=ok, fonti_tot=len(stato),
-               errori={k: v for k, v in stato.items() if isinstance(v, str)}, gn_agg=gn_agg, voci=voci)
+               errori={k: v for k, v in stato.items() if isinstance(v, str)}, gn_ultimi=gn_ultimi, voci=voci)
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     Path(args.out).write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"voci={len(voci)} nuove={len(nuove)} fonti_ok={ok}/{len(stato)} con_immagine={sum(1 for v in voci if v.get('img'))}")
     for k, v in stato.items():
         i = dettagli[k]
         if i.get("saltata"):
-            print(f"  {k}: saltata (Google News letto alle {gn_agg[11:16]} UTC)")
+            print(f"  {k}: saltata (letta alle {(gn_ultimi.get(k) or '')[11:16]} UTC)")
             continue
         if not i:
             print(f"  {k}: {v}")
