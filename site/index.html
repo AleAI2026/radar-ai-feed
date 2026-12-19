@@ -107,7 +107,14 @@
   .saluto { font-size: calc(24px * var(--s)); font-weight: 700; letter-spacing: -.015em; margin: 10px 2px 0; }
   .data { color: var(--tx3); font-size: calc(13px * var(--s)); margin: 0 2px; text-transform: capitalize; }
   .riep { display: flex; gap: 8px; margin: 12px 0 4px; }
-  .riep div { flex: 1; background: var(--bg2); border: 1px solid var(--line); border-radius: var(--r); padding: 10px 12px; }
+  .riep button { flex: 1; display: flex; flex-direction: column; justify-content: flex-start; text-align: left; color: inherit; font: inherit; background: var(--bg2); border: 1px solid var(--line); border-radius: var(--r); padding: 10px 12px; position: relative; cursor: pointer; }
+  .riep button::after { content: "›"; position: absolute; right: 10px; top: 8px; color: var(--tx3); font-size: calc(18px * var(--s)); }
+  .riep button:active { background: var(--bg3); }
+  .riep button:disabled { cursor: default; } .riep button:disabled::after { content: none; }
+  .imp-top { display: flex; align-items: center; gap: 8px; margin: 6px 0 0; }
+  .imp-top .v-tit { margin: 4px 2px; flex: 1; }
+  .imp-top .btn { flex: none; }
+  .logo { cursor: pointer; }
   .riep b { display: block; font-size: calc(22px * var(--s)); font-weight: 700; font-variant-numeric: tabular-nums; }
   .riep span { font-size: calc(12px * var(--s)); color: var(--tx3); }
   .sez-h { display: flex; align-items: baseline; justify-content: space-between; margin: 18px 2px 8px; gap: 10px; }
@@ -307,7 +314,7 @@
 <body>
 <header id="testa">
   <div class="top">
-    <div class="logo"><span class="pulse" id="pulse"></span>Radar AI</div>
+    <div class="logo" data-vai="oggi" role="button" aria-label="Vai a Oggi"><span class="pulse" id="pulse"></span>Radar AI</div>
     <div class="stato" id="stato">caricamento…</div>
     <button class="btn-ic" id="ricarica" aria-label="Aggiorna">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>
@@ -468,7 +475,7 @@ const st = {
   cat: vecchiaCat === "finanziari" ? "banche" : ["segnali", "settori"].includes(vecchiaCat) ? "tutto" : vecchiaCat,
   modo: "feed", vista: null, scroll: {}, vaiA: null,
   tk: mem.get("tk", null), pri: mem.get("pri", false), mia: mem.get("mia", false),
-  ore: mem.get("ore", 24), q: "", mostrati: 0, filtrate: [], tkc: {}, inAttesa: null,
+  ore: mem.get("ore", 24), dal: 0, nl: false, impDaApp: false, q: "", mostrati: 0, filtrate: [], tkc: {}, inAttesa: null,
   visita: mem.get("visita", 0), lette: new Set(mem.get("lette", [])),
   cfg: { ...DEF_CFG, ...mem.get("cfg", {}) },
   watch: mem.get("watch", null) || [...DEF_WATCH], simboli: mem.get("simboli", {}),
@@ -627,7 +634,14 @@ function vai(dest) {
   const nuovo = "#" + dest;
   if (location.hash === nuovo) { seguiHash(); return; }
   // Le sezioni principali sostituiscono la voce di cronologia; impostazioni e grafico si aggiungono (il tasto indietro le chiude).
-  if (dest.startsWith("impostazioni") || dest.startsWith("grafico")) location.hash = dest; else location.replace(nuovo);
+  if (dest.startsWith("impostazioni") || dest.startsWith("grafico")) {
+    if (dest.startsWith("impostazioni") && st.vista !== "impostazioni") st.impDaApp = true;
+    location.hash = dest;
+  } else location.replace(nuovo);
+}
+// Uscita dalle impostazioni: torna dove eri (indietro nella cronologia) o, se aperte da link diretto, alla sezione iniziale.
+function esciImpostazioni() {
+  if (st.impDaApp) { st.impDaApp = false; history.back(); } else vai(st.cfg.apertura);
 }
 function seguiHash() {
   const h = decodeURIComponent(location.hash.slice(1));
@@ -720,9 +734,9 @@ function renderOggi() {
     const nS = daVisita ? seg.filter(x => x.ts > st.visita).length : seg.length;
     const nL = vis.filter(v => v.ts > ora() - 86400 && !st.lette.has(v.id)).length;
     riep = `<div class="riep">
-      <div><b>${nN}</b><span>notizie ${daVisita ? "dall'ultima visita" : "nelle ultime 24 ore"}</span></div>
-      <div><b>${nS}</b><span>segnali ${daVisita ? "nuovi" : "di Claude"}</span></div>
-      <div><b>${nL}</b><span>da leggere in 24 h</span></div></div>`;
+      <button data-azione="riep-nuove" ${nN ? "" : "disabled"}><b>${nN}</b><span>notizie ${daVisita ? "dall'ultima visita" : "nelle ultime 24 ore"}</span></button>
+      <button data-modo="segnali" ${seg.length ? "" : "disabled"}><b>${nS}</b><span>segnali ${daVisita ? "nuovi" : "di Claude"}</span></button>
+      <button data-azione="riep-da-leggere" ${nL ? "" : "disabled"}><b>${nL}</b><span>da leggere in 24 h</span></button></div>`;
   }
   $("oggi-testa").innerHTML = `<div class="saluto">${saluto}</div><div class="data">${esc(fmtGiorno.format(adesso))}</div>${riep}`;
 
@@ -807,10 +821,10 @@ function htmlVoce(v) {
 }
 
 // --- Notizie ---
-function nFiltri() { return (st.ore !== 24) + st.pri + st.mia + !!st.tk; }
+function nFiltri() { return (st.ore !== 24 && !st.dal) + st.pri + st.mia + !!st.tk + !!st.dal + st.nl; }
 function applicaFiltri() {
-  const lim = ora() - st.ore * 3600, q = st.q.trim().toLowerCase(), wt = watchTk();
-  const base = visibili().filter(v => v.ts >= lim && (!st.pri || v.p) && (!st.mia || v.k.some(k => wt.has(k))) &&
+  const lim = st.dal || ora() - st.ore * 3600, q = st.q.trim().toLowerCase(), wt = watchTk();
+  const base = visibili().filter(v => (st.dal ? v.ts > lim : v.ts >= lim) && (!st.nl || !st.lette.has(v.id)) && (!st.pri || v.p) && (!st.mia || v.k.some(k => wt.has(k))) &&
     (!q || (v.t + " " + v.s + " " + v.f + " " + v.k.join(" ")).toLowerCase().includes(q)));
   const conta = { tutto: base.length };
   for (const v of base) conta[v.c] = (conta[v.c] || 0) + 1;
@@ -861,7 +875,9 @@ function renderNotizie() {
   if (st.mia) att.push(`<button class="chip" data-mia="1">★ My Radar AI</button>`);
   if (st.tk) att.push(`<button class="chip" data-tk="${esc(st.tk)}">${esc(st.tk)}</button>`);
   if (st.pri) att.push(`<button class="chip" data-pri="1">Solo fonti primarie</button>`);
-  if (st.ore !== 24) att.push(`<button class="chip" data-ore="24">${PERIODI.find(p => p[0] === st.ore)?.[1] || st.ore + " ore"}</button>`);
+  if (st.dal) att.push(`<button class="chip" data-azione="togli-dal">Dall'ultima visita</button>`);
+  if (st.nl) att.push(`<button class="chip" data-azione="togli-nl">Non lette</button>`);
+  if (st.ore !== 24 && !st.dal) att.push(`<button class="chip" data-ore="24">${PERIODI.find(p => p[0] === st.ore)?.[1] || st.ore + " ore"}</button>`);
   if (st.tk && mercato(st.tk)) att.unshift(`<button class="chip vai" data-grafico="${esc(st.tk)}">Grafico ${esc(st.tk)}</button>`);
   $("attivi").innerHTML = att.join("");
   $("attivi").hidden = !att.length;
@@ -896,6 +912,7 @@ function filtriHtml() {
     <div class="segm">${PERIODI.map(([o, l]) => `<button class="${st.ore === o ? "on" : ""}" data-ore="${o}">${l}</button>`).join("")}</div>
     <div class="f-sez">Mostra</div>
     <button class="interr" data-mia="1"><span>★ Solo My Radar AI<small>${wt.size ? [...wt].join(", ") : "nessun titolo scelto: aggiungili da Mercati"}</small></span><span class="sw${st.mia ? " on" : ""}"></span></button>
+    <button class="interr" data-azione="togli-nl"><span>Solo non lette<small>nasconde le notizie già aperte</small></span><span class="sw${st.nl ? " on" : ""}"></span></button>
     <button class="interr" data-pri="1"><span>Solo fonti primarie<small>blog ufficiali e testate principali</small></span><span class="sw${st.pri ? " on" : ""}"></span></button>
     <div class="f-sez">Ticker</div>
     <div class="chips tk" style="flex-wrap:wrap">${tks.length ? tks.map(([k, n]) =>
@@ -977,8 +994,8 @@ function renderImpostazioni() {
   const tog = (key, l, sub) => `<button class="interr" data-cfg="${key}" data-val="${!c[key]}"><span>${l}${sub ? `<small>${sub}</small>` : ""}</span><span class="sw${c[key] ? " on" : ""}"></span></button>`;
   const prova = st.feed?.voci.find(v => v.img && v.s) || st.feed?.voci[0];
   const nasc = [...st.nasc.cat.map(x => ["cat", x, NOME[x] || x, "categoria"]), ...st.nasc.fonti.map(x => ["fonti", x, x, "fonte"])];
-  $("imp-c").innerHTML = `<h1 class="v-tit">Impostazioni</h1>
-  <p class="nota">Versione dell'app: <b>v13</b> · feed del ${st.feed?.agg ? new Date(st.feed.agg).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" }) : "–"}</p>
+  $("imp-c").innerHTML = `<div class="imp-top"><button class="btn" data-azione="esci-imp" aria-label="Chiudi le impostazioni">← Indietro</button><h1 class="v-tit">Impostazioni</h1></div>
+  <p class="nota">Versione dell'app: <b>v14</b> · feed del ${st.feed?.agg ? new Date(st.feed.agg).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" }) : "–"}</p>
   <p class="nota">Tutto resta su questo dispositivo: niente account, nessun dato inviato. Su un altro telefono usa Esporta e Importa.</p>
   <div class="imp"><h2>Aspetto</h2>
     <div class="campo"><div class="lab">Tema</div>${seg("tema", [["scuro", "Scuro"], ["nero", "Nero OLED"], ["chiaro", "Chiaro"], ["sistema", "Auto"]])}</div>
@@ -1079,7 +1096,11 @@ document.addEventListener("click", ev => {
   if (nelMenu) chiudiFoglio();
   if (!el) return;
   const d = el.dataset;
-  if (d.vai) { vai(d.vai === "notizie" ? "notizie/" + st.modo : d.vai); return; }
+  if (d.vai) {
+    if (d.vai === "impostazioni" && st.vista === "impostazioni") { esciImpostazioni(); return; }
+    if (d.vai === st.vista && el.closest("#tabbar") && window.scrollY > 0) { window.scrollTo({ top: 0, behavior: "smooth" }); return; }
+    vai(d.vai === "notizie" ? "notizie/" + st.modo : d.vai); return;
+  }
   if (d.settore !== undefined) { st.vaiA = "settore-" + d.settore; vai("notizie/settori"); return; }
   if (d.modo) { vai("notizie/" + d.modo); return; }
   if (d.grafico) { chiudiFoglio(); vai("grafico/" + d.grafico); return; }
@@ -1092,7 +1113,7 @@ document.addEventListener("click", ev => {
   }
   if (d.cat) { st.cat = d.cat; st.tk = null; salvaFiltri(); renderNotizie(); window.scrollTo(0, 0); return; }
   if (d.tk) { st.tk = st.tk === d.tk ? null : d.tk; salvaFiltri(); aggiornaFiltri(); return; }
-  if (d.ore) { st.ore = +d.ore; salvaFiltri(); aggiornaFiltri(); return; }
+  if (d.ore) { st.ore = +d.ore; st.dal = 0; salvaFiltri(); aggiornaFiltri(); return; }
   if (d.pri) { st.pri = !st.pri; salvaFiltri(); aggiornaFiltri(); return; }
   if (d.mia) { st.mia = !st.mia; salvaFiltri(); aggiornaFiltri(); return; }
   if (d.salva) { toggleSalva(d.salva); return; }
@@ -1112,7 +1133,14 @@ document.addEventListener("click", ev => {
   switch (d.azione) {
     case "filtri": applicaFiltri(); apriFoglio("filtri", filtriHtml()); break;
     case "chiudi": chiudiFoglio(); break;
-    case "azzera": st.tk = null; st.pri = false; st.mia = false; st.ore = 24; salvaFiltri(); aggiornaFiltri(); break;
+    case "azzera": st.tk = null; st.pri = false; st.mia = false; st.ore = 24; st.dal = 0; st.nl = false; salvaFiltri(); aggiornaFiltri(); break;
+    case "togli-dal": st.dal = 0; aggiornaFiltri(); break;
+    case "togli-nl": st.nl = !st.nl; aggiornaFiltri(); break;
+    case "riep-nuove": case "riep-da-leggere":
+      Object.assign(st, { cat: "tutto", tk: null, pri: false, mia: false, ore: 24, q: "", nl: d.azione === "riep-da-leggere",
+        dal: d.azione === "riep-nuove" && st.visita > 0 ? st.visita : 0 });
+      $("q").value = ""; salvaFiltri(); st.scroll.notiziefeed = 0; vai("notizie/feed"); break;
+    case "esci-imp": esciImpostazioni(); break;
     case "solo-mia": st.mia = true; st.cat = "tutto"; st.tk = null; salvaFiltri(); st.scroll.notiziefeed = 0; vai("notizie/feed"); break;
     case "tutte-lette":
       for (const v of st.filtrate) st.lette.add(v.id);
