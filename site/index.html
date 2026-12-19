@@ -173,6 +173,8 @@
   .riga { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; align-items: center; min-height: 30px; }
   .tk { font-size: calc(11.5px * var(--s)); font-weight: 600; padding: 1px 7px; border-radius: 6px; background: var(--bg3); color: var(--tx); border: 1px solid var(--line); font-variant-numeric: tabular-nums; }
   .tk.mio { border-color: var(--acc); color: var(--acc); }
+  .lock { font-size: calc(10.5px * var(--s)); margin-left: -3px; }
+  .gratis { font-size: calc(10px * var(--s)); font-weight: 700; color: var(--c-prodotti); border: 1px solid currentColor; border-radius: 5px; padding: 0 4px; line-height: 1.4; }
   .alt { font-size: calc(12px * var(--s)); color: var(--tx3); }
   .alt a { color: var(--tx2); text-decoration: underline; text-decoration-color: var(--line); }
   .azioni { margin-left: auto; display: flex; gap: 0; position: relative; z-index: 1; }
@@ -782,15 +784,20 @@ function anteprima(v) {
   return `<div class="anteprima" aria-hidden="true"><img src="${esc(v.img)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"
     onerror="this.parentNode.classList.add('sigla');this.parentNode.textContent=this.dataset.s" data-s="${esc(sigla(v.f))}"></div>`;
 }
+// Notizie a pagamento: se la stessa notizia c'e' su una testata gratuita (v.ul), si apre quella.
+const link = v => v.ul || v.u;
+const lucchetto = '<span class="lock" title="A pagamento" aria-label="a pagamento">🔒</span>';
 function htmlVoce(v) {
   const col = COL[v.c] || "var(--line)", id = esc(v.id), wt = watchTk();
   const nuova = st.visita > 0 && v.ts > st.visita;
-  const alt = v.alt?.length ? `<span class="alt">anche ${v.alt.map(a => `<a href="${esc(urlOk(a[1]))}" target="_blank" rel="noopener">${esc(a[0])}</a>`).join(", ")}</span>` : "";
+  // Con la versione gratuita, l'originale a pagamento passa tra le alternative.
+  const altre = v.ul ? [[v.f, v.u, 1], ...(v.alt || []).filter(a => a[1] !== v.ul)] : (v.alt || []);
+  const alt = altre.length ? `<span class="alt">${v.ul ? "originale" : "anche"} ${altre.map(a => `<a href="${esc(urlOk(a[1]))}" target="_blank" rel="noopener">${esc(a[0])}</a>${a[2] ? lucchetto : ""}`).join(", ")}</span>` : "";
   return `<article class="voce${st.lette.has(v.id) ? " letta" : ""}" style="--cc:${col}" data-id="${id}">
     <div class="corpo">
     <div class="meta">${nuova ? '<span class="nuovo" title="nuova dall\'ultima visita"></span>' : ""}<span class="cat">${esc(NOME[v.c] || v.c)}</span>
-      <span class="fonte${v.p ? " pri" : ""}">${esc(v.f)}</span><span>· ${fa(v.ts)}</span></div>
-    <div class="tit"><a class="tl" href="${esc(urlOk(v.u))}" target="_blank" rel="noopener">${esc(v.t)}</a></div>
+      <span class="fonte${v.p && !v.ul ? " pri" : ""}">${esc(v.fl || v.f)}</span>${v.pw && !v.ul ? lucchetto : ""}${v.ul ? '<span class="gratis">gratis</span>' : ""}<span>· ${fa(v.ts)}</span></div>
+    <div class="tit"><a class="tl" href="${esc(urlOk(link(v)))}" target="_blank" rel="noopener">${esc(v.t)}</a></div>
     ${v.s ? `<div class="snip">${esc(v.s)}</div>` : ""}
     <div class="riga">${v.k.map(k => `<button class="tk${wt.has(k) ? " mio" : ""}" data-vai-tk="${esc(k)}">${esc(k)}</button>`).join("")}${alt}
       <span class="azioni"><button class="ic${salvato(v.id) ? " on" : ""}" data-salva="${id}" aria-label="Salva per dopo">${IC.segnalibro}</button><button class="ic" data-menu="${id}" aria-label="Altre azioni">${IC.altro}</button></span></div>
@@ -900,7 +907,8 @@ function apriMenu(id) {
   const v = trova(id); if (!v) return;
   const wt = watchTk();
   apriFoglio("menu", `<div class="f-tit">${esc(v.t)}</div><div class="menu-v">
-    <a href="${esc(urlOk(v.u))}" target="_blank" rel="noopener" data-id="${esc(v.id)}">${IC.apri}Apri l'articolo · ${esc(v.f)}</a>
+    <a href="${esc(urlOk(link(v)))}" target="_blank" rel="noopener" data-id="${esc(v.id)}">${IC.apri}Apri l'articolo · ${esc(v.fl || v.f)}${v.pw && !v.ul ? " 🔒" : ""}</a>
+    ${v.ul ? `<a href="${esc(urlOk(v.u))}" target="_blank" rel="noopener" data-id="${esc(v.id)}">${IC.apri}Originale · ${esc(v.f)} 🔒</a>` : ""}
     <button data-salva="${esc(v.id)}">${IC.segnalibro}${salvato(v.id) ? "Togli dai salvati" : "Salva per dopo"}</button>
     <button data-azione="condividi" data-arg="${esc(v.id)}">${IC.condividi}Condividi</button>
     ${v.k.map(k => (mercato(k) ? `<button data-grafico="${esc(k)}">${IC.grafico}Grafico ${esc(k)}</button>` : "") +
@@ -919,8 +927,8 @@ function toast(msg, annulla) {
 async function condividi(id) {
   const v = trova(id); if (!v) return;
   try {
-    if (navigator.share) await navigator.share({ title: v.t, url: v.u });
-    else { await navigator.clipboard.writeText(v.u); toast("Link copiato"); }
+    if (navigator.share) await navigator.share({ title: v.t, url: link(v) });
+    else { await navigator.clipboard.writeText(link(v)); toast("Link copiato"); }
   } catch {}
 }
 

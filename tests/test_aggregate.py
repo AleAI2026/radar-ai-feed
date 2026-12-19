@@ -154,16 +154,36 @@ gn = lambda i, f, **kw: dict(id=i, t=f"Titolo diverso numero {i}", s="", u=f"htt
 lista = [gn("a1", "Reuters"), gn("a2", "Bloomberg"), gn("a3", "Reuters", p=0), gn("a4", "CNBC", ts=recente - 86400),
          dict(gn("a5", "CNBC"), img="https://img.es/gia.jpg")]
 vera_cop = A.copertina
-A.copertina = lambda v: ("https://www.reuters.com/vero", "https://img.es/cop.jpg")
+A.copertina = lambda v: ("https://www.reuters.com/vero", "https://img.es/cop.jpg", v["id"] == "a5")
 esito = A.aggiungi_copertine(lista)
 A.copertina = vera_cop
-# a1 e a3 (anche non primaria); escluse a2 (paywall), a4 (oltre 24 ore), a5 (ha gia' l'immagine)
-assert esito["tentate"] == 2 and esito["immagini"] == 2, esito
-assert lista[0]["img"] == "https://img.es/cop.jpg" and lista[0]["u"] == "https://www.reuters.com/vero"
-# Al run dopo la stessa notizia torna col link Google: tiene link diretto e immagine.
+# a1, a3 (anche non primaria) e a5 (ha l'immagine ma non e' ancora controllata); escluse a2 (sempre a pagamento), a4 (oltre 24 ore)
+assert esito["tentate"] == 3 and esito["immagini"] == 2 and esito["pagamento"] == 1, esito
+assert lista[0]["img"] == "https://img.es/cop.jpg" and lista[0]["u"] == "https://www.reuters.com/vero" and lista[0]["ck"] == 1
+assert lista[4]["img"] == "https://img.es/gia.jpg" and lista[4]["pw"] == 1 and not lista[0].get("pw")
+assert A.aggiungi_copertine(lista)["tentate"] == 0  # gia' controllate: non si riaprono
+# Al run dopo la stessa notizia torna col link Google: tiene link diretto, immagine e controllo.
 di_nuovo = gn("a1", "Reuters")
 tenuta = [v for v in A.fondi([di_nuovo], [lista[0]]) if v["id"] == "a1"][0]
-assert tenuta["u"] == "https://www.reuters.com/vero" and tenuta["img"] == "https://img.es/cop.jpg", tenuta
+assert tenuta["u"] == "https://www.reuters.com/vero" and tenuta["img"] == "https://img.es/cop.jpg" and tenuta["ck"] == 1, tenuta
+
+# --- Paywall ---
+assert A.pagina_a_pagamento('<script type="application/ld+json">{"isAccessibleForFree": false}</script>')
+assert A.pagina_a_pagamento('{"isAccessibleForFree":"False"}')
+assert A.pagina_a_pagamento('<meta itemprop="isAccessibleForFree" content="false">')
+assert not A.pagina_a_pagamento('{"isAccessibleForFree": true}') and not A.pagina_a_pagamento("<html></html>")
+assert A.a_pagamento("Financial Times", "") and A.a_pagamento("Qualcuno", "https://www.wsj.com/x") and not A.a_pagamento("Reuters", "https://www.reuters.com/x")
+# Stessa notizia su FT (a pagamento) e Reuters (gratuita): si apre Reuters.
+ft = dict(id="p1", t="Nvidia wins approval to sell H20 chips to China again", s="", u="https://www.ft.com/content/1",
+          f="Financial Times", c="testate", k=["NVDA"], ts=recente, p=1)
+rt = dict(ft, id="p2", u="https://www.reuters.com/x", f="Reuters", ts=recente - 60)
+bb = dict(ft, id="p3", u="https://www.bloomberg.com/x", f="Bloomberg", ts=recente - 120)
+uniche = A.fondi([ft, bb, rt], [])
+assert len(uniche) == 1 and uniche[0]["f"] in ("Financial Times", "Bloomberg"), uniche
+assert {a[0]: a[2] for a in uniche[0]["alt"]}["Reuters"] == 0 and sum(a[2] for a in uniche[0]["alt"]) == 1, uniche[0]["alt"]
+assert A.segna_pagamento(uniche) == (1, 1) and uniche[0]["ul"] == "https://www.reuters.com/x" and uniche[0]["fl"] == "Reuters"
+sola = [dict(ft, id="p9")]
+assert A.segna_pagamento(sola) == (1, 0) and "ul" not in sola[0] and sola[0]["pw"] == 1
 # Domini esclusi: anche le voci gia' pubblicate vengono tolte.
 esclusi = tuple(json.loads((A.ROOT / "sources.json").read_text())["fonti_scartate"])
 assert "journalarta.com" in esclusi and "rocknloadmag.com" in esclusi

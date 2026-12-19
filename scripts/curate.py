@@ -155,7 +155,7 @@ def filtra_segnali(candidati: list, per_id: dict, massimo: int = MAX_SEGNALI) ->
             usati.add(tk[0])
         titoli.append(nuovi)
         tenuti.append(dict(id=v["id"], titolo=titolo, perche=str(c.get("perche", ""))[:180], tk=tk,
-                           peso=peso(c), u=v["u"], f=v["f"], ts=v["ts"], t=v["t"]))
+                           peso=peso(c), u=v.get("ul") or v["u"], f=v.get("fl") or v["f"], ts=v["ts"], t=v["t"]))
     return tenuti, scarti
 
 
@@ -173,7 +173,8 @@ def pulisci_settori(grezzi: list, per_id: dict) -> list[dict]:
         sintesi = str(g.get("sintesi") or "").strip()[:900] if fonti else ""
         aziende = [a.strip().upper() for a in g.get("aziende", []) if isinstance(a, str) and a.strip()][:6] if sintesi else []
         out.append(dict(settore=nome, sintesi=sintesi, aziende=aziende,
-                        fonti=[dict(id=v["id"], t=v["t"], u=v["u"], f=v["f"], ts=v["ts"]) for v in fonti] if sintesi else []))
+                        fonti=[dict(id=v["id"], t=v["t"], u=v.get("ul") or v["u"], f=v.get("fl") or v["f"], ts=v["ts"])
+                               for v in fonti] if sintesi else []))
     return out
 
 
@@ -260,7 +261,8 @@ def componi_widget(seg: dict | None, feed: dict, adesso: float) -> dict:
         v=1, agg=feed.get("agg"), segnali_agg=(seg or {}).get("agg"), prossimi=(seg or {}).get("prossimi"),
         app=SITO, app_segnali=SITO + "#notizie/segnali", app_settori=SITO + "#notizie/settori", app_notizie=SITO + "#notizie/feed",
         segnali=segnali, settori=con_sintesi,
-        notizie=[dict(id=v["id"], t=v["t"], u=v["u"], f=v["f"], ts=v["ts"], c=v["c"], k=v.get("k", [])) for v in primarie],
+        notizie=[dict(id=v["id"], t=v["t"], u=v.get("ul") or v["u"], f=v.get("fl") or v["f"], ts=v["ts"], c=v["c"],
+                      k=v.get("k", []), pw=1 if v.get("pw") and not v.get("ul") else 0) for v in primarie],
         categorie=[dict(c=c, nome=CAT_NOMI.get(c, c), n=n) for c, n in sorted(conta.items(), key=lambda x: -x[1])],
         totale_24h=len(giorno),
     )

@@ -276,11 +276,24 @@ def raccogli_fonte(fonte: dict, cfg: dict) -> tuple[str, list[dict], str | None,
 # --- Copertine per le notizie Google News delle testate primarie ---
 # Il feed di Google News non ha immagini e i suoi link non portano direttamente all'articolo:
 # si decodifica il link (come fa la pagina di Google News), poi si legge og:image dall'articolo.
-MAX_COPERTINE = 80          # articoli tentati per run
+MAX_COPERTINE = 120         # articoli aperti per run (copertina, link diretto, controllo del paywall)
 ORE_COPERTINE = 24          # solo notizie uscite nelle ultime ore
 TEMPO_COPERTINE = 90        # secondi massimi per tutta la fase
 COPERTINE_SALTA = {"bloomberg", "the wall street journal", "wsj", "financial times", "barron's",
                    "the new york times", "the economist", "the information"}  # paywall che bloccano sempre
+PAGAMENTO_DOMINI = ("wsj.com", "bloomberg.com", "ft.com", "barrons.com", "theinformation.com", "nytimes.com", "economist.com")
+# Le testate dichiarano gli articoli a pagamento ai motori di ricerca (schema.org isAccessibleForFree).
+ACCESSO_CHIUSO = re.compile(r'isAccessibleForFree["\']?\s*:\s*["\']?false|isAccessibleForFree["\'][^>]*content=["\']false', re.I)
+
+
+def a_pagamento(nome: str, url: str) -> bool:
+    """Testata o dominio sempre a pagamento."""
+    dominio = urlsplit(url or "").netloc.lower().removeprefix("www.")
+    return (nome or "").lower() in COPERTINE_SALTA or dominio.endswith(PAGAMENTO_DOMINI)
+
+
+def pagina_a_pagamento(pagina: str) -> bool:
+    return bool(ACCESSO_CHIUSO.search(pagina))
 GN_ARTICOLO = re.compile(r"^https://news\.google\.com/(?:rss/)?articles/([A-Za-z0-9_-]+)")
 
 
@@ -318,45 +331,54 @@ def og_image(pagina: str) -> str:
     return ""
 
 
-def copertina(v: dict) -> tuple[str, str]:
-    """(indirizzo reale, immagine) per una voce Google News; stringhe vuote se non riesce."""
-    reale = decodifica_gnews(v["u"])
-    if not reale:
-        raise RuntimeError("Google News: risposta senza indirizzo")
+def copertina(v: dict) -> tuple[str, str, bool]:
+    """(indirizzo reale, immagine, a pagamento) di una voce: apre l'articolo, decodificando prima i link Google News."""
+    if GN_ARTICOLO.match(v["u"]):
+        reale = decodifica_gnews(v["u"])
+        if not reale:
+            raise RuntimeError("Google News: risposta senza indirizzo")
+    else:
+        reale = v["u"]
     r = requests.get(reale, headers={"User-Agent": UA}, timeout=10, stream=True)
     if not r.ok or "html" not in r.headers.get("content-type", ""):
-        return reale, ""
+        return reale, "", False
     pagina = r.raw.read(400_000, decode_content=True).decode(r.encoding or "utf-8", "replace")
-    return reale, og_image(pagina)
+    return reale, og_image(pagina), pagina_a_pagamento(pagina)
 
 
 def aggiungi_copertine(voci: list[dict]) -> dict:
-    """Aggiunge l'immagine (e il link diretto) alle voci Google News recenti di tutte le testate,
-    prima le primarie e poi le piu' recenti. Le testate escluse dalla raccolta non arrivano fin qui."""
+    """Apre gli articoli recenti non ancora controllati: link diretto per Google News, immagine se manca,
+    e se l'articolo e' a pagamento. Prima le notizie Google News senza immagine, poi le primarie, poi le piu' recenti.
+    Le testate escluse dalla raccolta non arrivano fin qui; quelle sempre a pagamento non si aprono."""
     limite = time.time() - ORE_COPERTINE * 3600
-    scelte = [v for v in voci if not v.get("img") and v["ts"] >= limite
-              and GN_ARTICOLO.match(v["u"]) and v["f"].lower() not in COPERTINE_SALTA]
-    scelte = sorted(scelte, key=lambda v: (-v.get("p", 0), -v["ts"]))[:MAX_COPERTINE]
-    esito = dict(tentate=len(scelte), link=0, immagini=0, errori=0, motivi={})
+    scelte = [v for v in voci if v["ts"] >= limite and not v.get("ck") and v["c"] != "social"
+              and not a_pagamento(v["f"], v["u"])]
+    scelte = sorted(scelte, key=lambda v: (-(bool(GN_ARTICOLO.match(v["u"])) and not v.get("img")),
+                                           -v.get("p", 0), -v["ts"]))[:MAX_COPERTINE]
+    esito = dict(tentate=len(scelte), link=0, immagini=0, pagamento=0, errori=0, motivi={})
     inizio = time.time()
-    ex = cf.ThreadPoolExecutor(max_workers=4)
+    ex = cf.ThreadPoolExecutor(max_workers=6)
     futuri = {ex.submit(copertina, v): v for v in scelte}
     try:
         for fut in cf.as_completed(futuri, timeout=TEMPO_COPERTINE):
             v = futuri[fut]
             try:
-                reale, img = fut.result()
+                reale, img, chiuso = fut.result()
             except Exception as exc:
                 esito["errori"] += 1
                 motivo = f"{type(exc).__name__}: {str(exc)[:90]}"
                 esito["motivi"][motivo] = esito["motivi"].get(motivo, 0) + 1
                 continue
-            if reale:
+            v["ck"] = 1
+            if reale and reale != v["u"]:
                 esito["link"] += 1
                 v["u"] = reale  # link diretto all'articolo; l'id resta quello del link Google
-            if img:
+            if img and not v.get("img"):
                 esito["immagini"] += 1
                 v["img"] = img
+            if chiuso:
+                esito["pagamento"] += 1
+                v["pw"] = 1
     except cf.TimeoutError:
         esito["errori"] += sum(1 for f in futuri if not f.done())
     finally:
@@ -404,6 +426,9 @@ def fondi(nuove: list[dict], vecchie: list[dict]) -> list[dict]:
                 gia["img"] = v["img"]
             if GN_ARTICOLO.match(gia["u"]) and not GN_ARTICOLO.match(v["u"]):
                 gia["u"] = v["u"]  # tiene il link diretto trovato in un run precedente
+            for chiave in ("ck", "pw"):  # controllo del paywall fatto in un run precedente
+                if v.get(chiave):
+                    gia[chiave] = 1
             continue
         pw = parole(v["t"])
         doppio = None
@@ -418,7 +443,7 @@ def fondi(nuove: list[dict], vecchie: list[dict]) -> list[dict]:
         if doppio:
             alt = doppio.setdefault("alt", [])
             if v["f"] != doppio["f"] and v["f"] not in [a[0] for a in alt] and len(alt) < 5:
-                alt.append([v["f"], v["u"]])
+                alt.append([v["f"], v["u"], 1 if v.get("pw") or a_pagamento(v["f"], v["u"]) else 0])
             doppio["k"] = list(dict.fromkeys(doppio["k"] + v["k"]))[:4]
             if v.get("img") and not doppio.get("img"):  # la voce tenuta prende l'immagine del doppione
                 doppio["img"] = v["img"]
@@ -431,6 +456,26 @@ def fondi(nuove: list[dict], vecchie: list[dict]) -> list[dict]:
         v.pop("_pw", None)
     tenute.sort(key=lambda v: -v["ts"])
     return tenute[:MAX_VOCI]
+
+
+def segna_pagamento(voci: list[dict]) -> tuple[int, int]:
+    """Segna le voci a pagamento e, se la stessa notizia c'e' su una testata gratuita, ne mette il link in 'ul'
+    (testata in 'fl'): il sito, i segnali e il widget aprono quello."""
+    chiuse = gratis = 0
+    for v in voci:
+        v.pop("ul", None)
+        v.pop("fl", None)
+        if a_pagamento(v["f"], v["u"]):
+            v["pw"] = 1
+        if not v.get("pw"):
+            continue
+        chiuse += 1
+        for a in v.get("alt", []):
+            if not (len(a) > 2 and a[2]) and not a_pagamento(a[0], a[1]):
+                v["ul"], v["fl"] = a[1], a[0]
+                gratis += 1
+                break
+    return chiuse, gratis
 
 
 def main() -> int:
@@ -457,6 +502,9 @@ def main() -> int:
           f" {cop['errori']} errori, {cop['secondi']} s")
     for motivo, n in sorted(cop["motivi"].items(), key=lambda x: -x[1])[:5]:
         print(f"  copertine, {n}x {motivo}")
+    chiuse, gratis = segna_pagamento(voci)
+    print(f"pagamento: {cop['pagamento']} trovati aprendo gli articoli; {chiuse} voci a pagamento,"
+          f" {gratis} con la stessa notizia su una testata gratuita")
 
     ok = sum(1 for v in stato.values() if isinstance(v, int))
     out = dict(agg=ora_utc().strftime("%Y-%m-%dT%H:%M:%SZ"), fonti_ok=ok, fonti_tot=len(stato),
