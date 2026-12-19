@@ -14,6 +14,8 @@ Feed di notizie su AI e titoli AI: si aggiorna ogni 15 minuti e si scorre come u
   - *Notizie*: feed, ★ Segnali e Settori; ricerca e categorie in alto, periodo, fonti primarie, My Radar AI e ticker nel pannello *Filtri*. L'intestazione si ritira scorrendo.
   - *Mercati*: tessere TradingView con la stella per My Radar AI, campo per aggiungere un ticker qualsiasi (`PLTR` o `NYSE:ORCL`), elenco degli altri ticker del feed.
   - *Salvati*: notizie salvate col segnalibro; restano anche dopo che escono dal feed.
+  - Riepilogo di *Oggi* cliccabile: notizie dall'ultima visita, segnali, notizie non lette delle ultime 24 ore (filtri "Dall'ultima visita" e "Non lette").
+  - Gesti: notizia verso destra = salva, verso sinistra = letta/non letta (con Annulla); trascina giù dall'inizio della pagina per aggiornare; nel feed le notizie superate scorrendo diventano lette (disattivabile in Impostazioni). Un secondo tocco sulla scheda attiva torna in cima.
   - Menu ⋯ di ogni notizia: salva, condividi, grafico, aggiungi il ticker a My Radar AI, nascondi la fonte o la categoria.
   - *Impostazioni* (ingranaggio): tema scuro, nero OLED, chiaro o automatico; colore principale; carattere (sistema, serif, alta leggibilità); dimensione del testo 85-130%; densità; immagini ed estratti; sezione di apertura; numero di segnali in Oggi; ordine di My Radar AI; fonti e categorie nascoste; esporta, importa e ripristina.
   - Tutte le scelte restano nel browser del dispositivo (`localStorage`, chiavi `radar:*`): niente account, nessun dato inviato. Per passarle a un altro telefono si usa Esporta/Importa.

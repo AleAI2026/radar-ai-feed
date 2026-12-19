@@ -41,6 +41,7 @@
   [data-font="legg"] { --ff: "Atkinson Hyperlegible", Verdana, "Segoe UI", Roboto, sans-serif; --lh: 1.55; }
 
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html { overscroll-behavior-y: contain; }
   html, body { margin: 0; background: var(--bg); color: var(--tx); font-family: var(--ff); font-size: calc(15px * var(--s)); line-height: var(--lh); }
   [data-font="legg"] body { letter-spacing: .01em; }
   a { color: inherit; text-decoration: none; }
@@ -162,6 +163,21 @@
     background: var(--bg2); border: 1px solid var(--line); border-radius: var(--r); border-left: 3px solid var(--cc, var(--line)); }
   .voce:active { background: var(--bg3); }
   .voce .corpo { flex: 1; min-width: 0; }
+  /* Gesti: a destra salva, a sinistra letta/non letta */
+  .voce { touch-action: pan-y; }
+  .voce.swipe > .corpo, .voce.swipe > .anteprima { transition: none; }
+  .voce > .corpo, .voce > .anteprima { transition: transform .2s ease; }
+  .voce[data-sw]::before { content: attr(data-sw-l); position: absolute; top: 50%; transform: translateY(-50%); font-weight: 600;
+    font-size: calc(13px * var(--s)); color: var(--tx3); pointer-events: none; }
+  .voce[data-sw="salva"]::before { left: 14px; } .voce[data-sw="letta"]::before { right: 14px; }
+  .voce.pronto::before { color: var(--acc); }
+  .voce[data-sw] { overflow: hidden; }
+  .tira { position: fixed; left: 50%; top: 64px; z-index: 6; transform: translate(-50%, -60px); opacity: 0; pointer-events: none;
+    background: var(--bg3); border: 1px solid var(--line); color: var(--tx2); border-radius: 999px; padding: 7px 14px;
+    font-size: calc(12.5px * var(--s)); font-weight: 600; display: flex; gap: 7px; align-items: center; }
+  .tira.pronto { color: var(--acc); }
+  .tira svg { width: 16px; height: 16px; }
+  .tira.gira svg { animation: g 0.8s linear infinite; }
   .anteprima { flex: none; width: 84px; height: 84px; margin-top: 2px; border-radius: 10px;
     overflow: hidden; background: var(--bg3); display: grid; place-items: center; }
   .anteprima img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -337,6 +353,7 @@
 </header>
 
 <main>
+  <div class="tira" id="tira"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg><span></span></div>
   <button class="nuove" id="nuove"></button>
   <div id="errori"></div>
 
@@ -424,7 +441,7 @@ const MODI = ["feed", "segnali", "settori"];
 const PERIODI = [[6, "6 ore"], [24, "24 ore"], [72, "3 giorni"], [168, "7 giorni"], [720, "30 giorni"]];
 const PASSO = 40;
 const ACCENTI = [["#7aa2ff", "Blu"], ["#4fd1a5", "Verde"], ["#f5c451", "Oro"], ["#b892ff", "Viola"], ["#ff6fa8", "Rosa"], ["#ff9f5a", "Arancio"], ["#5fd0e0", "Ciano"], ["#9aa1b2", "Grigio"]];
-const DEF_CFG = { tema: "scuro", acc: "#7aa2ff", font: "sans", scala: 100, densita: "comoda", img: true, snip: true, apertura: "oggi", nSeg: 5 };
+const DEF_CFG = { tema: "scuro", acc: "#7aa2ff", font: "sans", scala: 100, densita: "comoda", img: true, snip: true, apertura: "oggi", nSeg: 5, letteScorrendo: true };
 const DEF_WATCH = ["SPX", "NDX", "SOX", "NVDA", "MSFT", "GOOGL", "AMZN", "META"];
 const MAX_SALVATI = 300, MAX_LETTE = 4000;
 
@@ -844,6 +861,7 @@ function altre() {
     h += htmlVoce(v);
   }
   $("lista").insertAdjacentHTML("beforeend", h);
+  $("lista").querySelectorAll(".voce:not([data-oss])").forEach(el => { el.dataset.oss = 1; osservaLette.observe(el); });
   st.mostrati += pezzo.length;
   $("piede").textContent = st.filtrate.length && st.mostrati >= st.filtrate.length ? `Fine · ${st.filtrate.length} notizie` : "";
 }
@@ -995,7 +1013,7 @@ function renderImpostazioni() {
   const prova = st.feed?.voci.find(v => v.img && v.s) || st.feed?.voci[0];
   const nasc = [...st.nasc.cat.map(x => ["cat", x, NOME[x] || x, "categoria"]), ...st.nasc.fonti.map(x => ["fonti", x, x, "fonte"])];
   $("imp-c").innerHTML = `<div class="imp-top"><button class="btn" data-azione="esci-imp" aria-label="Chiudi le impostazioni">← Indietro</button><h1 class="v-tit">Impostazioni</h1></div>
-  <p class="nota">Versione dell'app: <b>v14</b> · feed del ${st.feed?.agg ? new Date(st.feed.agg).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" }) : "–"}</p>
+  <p class="nota">Versione dell'app: <b>v15</b> · feed del ${st.feed?.agg ? new Date(st.feed.agg).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" }) : "–"}</p>
   <p class="nota">Tutto resta su questo dispositivo: niente account, nessun dato inviato. Su un altro telefono usa Esporta e Importa.</p>
   <div class="imp"><h2>Aspetto</h2>
     <div class="campo"><div class="lab">Tema</div>${seg("tema", [["scuro", "Scuro"], ["nero", "Nero OLED"], ["chiaro", "Chiaro"], ["sistema", "Auto"]])}</div>
@@ -1011,6 +1029,8 @@ function renderImpostazioni() {
   </div>
   <div class="imp"><h2>Contenuti</h2>
     <div class="campo"><div class="lab">All'apertura mostra</div>${seg("apertura", [["oggi", "Oggi"], ["notizie", "Notizie"]])}</div>
+    ${tog("letteScorrendo", "Segna come lette scorrendo", "nel feed, le notizie che superi verso l'alto contano come lette")}
+    <div class="campo"><div class="lab">Gesti sulle notizie</div><div class="nota" style="margin:0">Scorri una notizia verso destra per salvarla, verso sinistra per segnarla letta o non letta. Trascina giù dall'inizio della pagina per aggiornare.</div></div>
     <div class="campo"><div class="lab">Segnali in Oggi</div>${seg("nSeg", [[3, "3"], [5, "5"], [10, "10"], [15, "Tutti"]])}</div>
   </div>
   <div class="imp"><h2>My Radar AI</h2>
@@ -1199,6 +1219,108 @@ function mostraNuove() {
   $("nuove").style.display = "none"; render(); window.scrollTo({ top: 0, behavior: "smooth" });
 }
 new IntersectionObserver(es => { if (es[0].isIntersecting && st.feed && st.vista === "notizie" && st.mostrati < st.filtrate.length) altre(); }, { rootMargin: "800px" }).observe($("fine"));
+
+// --- Lette scorrendo: una notizia del feed vista e poi superata verso l'alto conta come letta ---
+const viste = new WeakSet();
+let timerLette = null;
+const osservaLette = new IntersectionObserver(es => {
+  if (!st.cfg.letteScorrendo || st.vista !== "notizie" || st.modo !== "feed") return;
+  let n = 0;
+  for (const e of es) {
+    const el = e.target;
+    // Liste ridisegnate o viste nascoste: elementi staccati o a misura zero non contano.
+    if (!el.isConnected || !e.boundingClientRect.height) { if (!el.isConnected) osservaLette.unobserve(el); continue; }
+    if (e.isIntersecting) { viste.add(el); continue; }
+    if (!viste.has(el) || !e.rootBounds || e.boundingClientRect.bottom > e.rootBounds.top + 1) continue;
+    if (!st.lette.has(el.dataset.id)) { st.lette.add(el.dataset.id); el.classList.add("letta"); n++; }
+    osservaLette.unobserve(el);
+  }
+  if (!n) return;
+  clearTimeout(timerLette);
+  timerLette = setTimeout(() => { salvaLette(); badges(); contaLette(); }, 400);
+}, { rootMargin: "-70px 0px 0px 0px" });
+function contaLette() {
+  const el = $("n-lette"); if (!el) return;
+  const nl = st.filtrate.filter(v => !st.lette.has(v.id)).length;
+  el.textContent = nl ? nl + " non lette su " + st.filtrate.length : "Tutte lette · " + st.filtrate.length + " notizie";
+}
+function segnaLetta(id, letta) {
+  if (letta) st.lette.add(id); else st.lette.delete(id);
+  salvaLette();
+  document.querySelectorAll(`[data-id="${CSS.escape(id)}"]`).forEach(x => x.classList.toggle("letta", letta));
+  badges(); contaLette();
+}
+
+// --- Gesti: scorrimento orizzontale sulle notizie, trascina giù per aggiornare ---
+const SOGLIA = 80, SOGLIA_TIRA = 70;
+let tocco = null, ultimoGesto = 0;
+document.addEventListener("touchstart", ev => {
+  if (ev.touches.length !== 1 || foglioAperto || document.body.classList.contains("grafico-aperto")) { tocco = null; return; }
+  const t = ev.touches[0];
+  tocco = { x: t.clientX, y: t.clientY, dx: 0, dy: 0, modo: null, voce: ev.target.closest(".voce"), inCima: window.scrollY <= 0 };
+}, { passive: true });
+document.addEventListener("touchmove", ev => {
+  if (!tocco) return;
+  const t = ev.touches[0];
+  tocco.dx = t.clientX - tocco.x; tocco.dy = t.clientY - tocco.y;
+  if (!tocco.modo) {
+    if (Math.abs(tocco.dx) < 10 && Math.abs(tocco.dy) < 10) return;
+    if (tocco.voce && Math.abs(tocco.dx) > Math.abs(tocco.dy) * 1.4) {
+      tocco.modo = "swipe";
+      const id = tocco.voce.dataset.id;
+      tocco.voce.classList.add("swipe");
+      tocco.etichette = { salva: salvato(id) ? "Togli dai salvati" : "Salva", letta: st.lette.has(id) ? "Non letta" : "Letta" };
+    } else if (tocco.inCima && tocco.dy > 0 && Math.abs(tocco.dy) > Math.abs(tocco.dx)) tocco.modo = "tira";
+    else { tocco.modo = "scorri"; return; }
+  }
+  if (tocco.modo === "swipe") {
+    if (ev.cancelable) ev.preventDefault();
+    const dx = Math.max(-140, Math.min(140, tocco.dx)), v = tocco.voce, lato = dx > 0 ? "salva" : "letta";
+    for (const c of v.querySelectorAll(":scope > .corpo, :scope > .anteprima")) c.style.transform = `translateX(${dx}px)`;
+    v.dataset.sw = lato; v.dataset.swL = tocco.etichette[lato];
+    v.classList.toggle("pronto", Math.abs(dx) >= SOGLIA);
+  } else if (tocco.modo === "tira") {
+    const y = Math.min(tocco.dy * 0.5, 90), el = $("tira");
+    el.style.transition = "none";
+    el.style.transform = `translate(-50%, ${y - 60}px)`; el.style.opacity = Math.min(1, y / 40);
+    el.classList.toggle("pronto", tocco.dy >= SOGLIA_TIRA * 2);
+    el.querySelector("span").textContent = tocco.dy >= SOGLIA_TIRA * 2 ? "Rilascia per aggiornare" : "Trascina per aggiornare";
+  }
+}, { passive: false });
+document.addEventListener("touchend", () => {
+  if (!tocco) return;
+  const g = tocco; tocco = null;
+  if (g.modo === "swipe") {
+    const v = g.voce, id = v.dataset.id;
+    v.classList.remove("swipe", "pronto");
+    for (const c of v.querySelectorAll(":scope > .corpo, :scope > .anteprima")) c.style.transform = "";
+    setTimeout(() => { delete v.dataset.sw; }, 200);
+    ultimoGesto = Date.now();
+    if (Math.abs(g.dx) < SOGLIA) return;
+    if (g.dx > 0) toggleSalva(id);
+    else { const ora_ = !st.lette.has(id); segnaLetta(id, ora_); toast(ora_ ? "Segnata come letta" : "Segnata come non letta", () => segnaLetta(id, !ora_)); }
+  } else if (g.modo === "tira") {
+    const el = $("tira");
+    el.style.transition = "";
+    if (g.dy >= SOGLIA_TIRA * 2) aggiornaTirando();
+    else { el.style.transform = ""; el.style.opacity = ""; }
+  }
+});
+document.addEventListener("touchcancel", () => { if (tocco?.voce) { tocco.voce.classList.remove("swipe", "pronto"); delete tocco.voce.dataset.sw;
+  for (const c of tocco.voce.querySelectorAll(":scope > .corpo, :scope > .anteprima")) c.style.transform = ""; } tocco = null; });
+// Un tocco che chiude uno scorrimento non apre l'articolo.
+document.addEventListener("click", ev => { if (Date.now() - ultimoGesto < 350 && ev.target.closest(".voce")) { ev.preventDefault(); ev.stopPropagation(); } }, true);
+async function aggiornaTirando() {
+  const el = $("tira");
+  el.classList.add("gira"); el.classList.remove("pronto"); el.querySelector("span").textContent = "Aggiornamento…";
+  el.style.transform = "translate(-50%, 0)"; el.style.opacity = 1;
+  const prima = new Set((st.feed?.voci || []).map(v => v.id));
+  await carica(false);
+  st.inAttesa = null; $("nuove").style.display = "none";
+  const n = (st.feed?.voci || []).filter(v => !prima.has(v.id) && !nascosta(v)).length;
+  el.classList.remove("gira"); el.style.transform = ""; el.style.opacity = "";
+  toast(n ? `${n} nuove notizie` : "Nessuna notizia nuova · " + $("stato").innerText.split("\n")[0]);
+}
 
 // Intestazione: si nasconde scorrendo in giu', ricompare scorrendo in su.
 let ultimoY = 0;

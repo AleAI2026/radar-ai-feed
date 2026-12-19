@@ -1,5 +1,5 @@
 // Guscio dell'app in cache; feed e segnali sempre dalla rete (copia in cache se offline).
-const CACHE = "radar-v14";
+const CACHE = "radar-v15";
 const GUSCIO = ["./", "index.html", "manifest.webmanifest", "icon.svg", "icon-192.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(GUSCIO))); self.skipWaiting(); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k))))); self.clients.claim(); });
