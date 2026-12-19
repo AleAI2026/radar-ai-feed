@@ -413,6 +413,7 @@ def carica_precedente(sorgente: str | None) -> dict:
 # Google News limita le richieste (429) se lo si interroga a ogni run: le sue ricerche si leggono al massimo
 # una volta ogni GNEWS_MINUTI; nei run intermedi restano le notizie gia' raccolte (feed precedente).
 GNEWS_MINUTI = int(os.environ.get("RADAR_GNEWS_MINUTI", "55"))
+GNEWS_PAUSA = float(os.environ.get("RADAR_GNEWS_PAUSA", "3"))  # secondi tra una ricerca e l'altra
 
 
 def leggere_gnews(gn_agg: str | None, adesso: float) -> bool:
@@ -555,11 +556,25 @@ def main() -> int:
     da_leggere = [f for f in cfg["fonti"] if con_gn or not f.get("gnews")]
     saltate = [f["id"] for f in cfg["fonti"] if f not in da_leggere]
     nuove, stato, dettagli = [], {}, {}
+
+    def leggi_gnews_in_fila(fonti: list[dict]) -> list[tuple]:
+        # Tutte insieme, Google blocca l'ultima della raffica (429): una alla volta, con una pausa.
+        esiti = []
+        for i, f in enumerate(fonti):
+            if i:
+                time.sleep(GNEWS_PAUSA)
+            esiti.append(raccogli_fonte(f, cfg))
+        return esiti
+
+    gn = [f for f in da_leggere if f.get("gnews")]
+    altre = [f for f in da_leggere if not f.get("gnews")]
     with cf.ThreadPoolExecutor(max_workers=8) as ex:
-        for fid, voci, err, info in ex.map(lambda f: raccogli_fonte(f, cfg), da_leggere):
-            nuove += voci
-            stato[fid] = err or len(voci)
-            dettagli[fid] = info
+        fila = ex.submit(leggi_gnews_in_fila, gn)  # in fila tra loro, in parallelo alle altre fonti
+        esiti = list(ex.map(lambda f: raccogli_fonte(f, cfg), altre)) + fila.result()
+    for fid, voci, err, info in esiti:
+        nuove += voci
+        stato[fid] = err or len(voci)
+        dettagli[fid] = info
     for fid in saltate:  # non sono in errore: le loro notizie arrivano dal feed precedente
         stato[fid], dettagli[fid] = 0, {"saltata": True}
     scartate = tuple(cfg["fonti_scartate"])
