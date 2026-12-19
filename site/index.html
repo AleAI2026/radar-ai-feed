@@ -1,187 +1,385 @@
 <!DOCTYPE html>
-<html lang="it">
+<html lang="it" data-tema="scuro" data-font="sans" data-densita="comoda">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0b0d12">
+<meta name="theme-color" content="#0b0d12" id="meta-tema">
 <title>Radar AI</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
+<script>
+  // Applica tema e dimensione prima del primo disegno, per evitare il lampo del tema sbagliato.
+  try {
+    const c = JSON.parse(localStorage.getItem("radar:cfg") || "{}"), r = document.documentElement;
+    let t = c.tema || "scuro";
+    if (t === "sistema") t = matchMedia("(prefers-color-scheme: light)").matches ? "chiaro" : "scuro";
+    r.dataset.tema = t; if (c.font) r.dataset.font = c.font; if (c.densita) r.dataset.densita = c.densita;
+    if (c.acc) r.style.setProperty("--acc", c.acc); if (c.scala) r.style.setProperty("--s", c.scala / 100);
+  } catch {}
+</script>
 <style>
   :root {
     --bg: #0b0d12; --bg2: #12151c; --bg3: #191d27; --line: #232836;
     --tx: #e6e8ee; --tx2: #9aa1b2; --tx3: #6b7285;
-    --acc: #7aa2ff;
+    --acc: #7aa2ff; --su: #0b0d12;
     --c-segnali: #f5c451; --c-settori: #5fd0e0; --c-builder: #7aa2ff; --c-leader: #b892ff; --c-prodotti: #4fd1a5;
     --c-banche: #ff9f5a; --c-hedge: #e879f9; --c-podcast: #ff6fa8; --c-testate: #8fb3c9; --c-social: #ff7a59;
-    --r: 12px;
+    --r: 12px; --s: 1; --lh: 1.45;
+    --ff: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+    color-scheme: dark;
   }
-  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body { margin: 0; background: var(--bg); color: var(--tx);
-    font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif; }
-  a { color: inherit; text-decoration: none; }
-  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  [data-tema="nero"] { --bg: #000; --bg2: #0a0b0f; --bg3: #14161c; --line: #1e212a; }
+  [data-tema="chiaro"] {
+    --bg: #f3f4f7; --bg2: #ffffff; --bg3: #e9ecf2; --line: #d9dde6;
+    --tx: #12151c; --tx2: #4a5163; --tx3: #7b8295; --su: #ffffff;
+    --c-segnali: #a87a06; --c-settori: #0b8394; --c-builder: #3563d6; --c-leader: #7a4fd6; --c-prodotti: #15855f;
+    --c-banche: #c0601a; --c-hedge: #a92fbb; --c-podcast: #cc3069; --c-testate: #4a6c84; --c-social: #cf4b29;
+    color-scheme: light;
+  }
+  [data-font="serif"] { --ff: "Iowan Old Style", "Source Serif 4", Georgia, "Noto Serif", "Times New Roman", serif; }
+  [data-font="legg"] { --ff: "Atkinson Hyperlegible", Verdana, "Segoe UI", Roboto, sans-serif; --lh: 1.55; }
 
-  header { position: sticky; top: 0; z-index: 10; background: rgba(11,13,18,.92);
-    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
-    border-bottom: 1px solid var(--line); padding: calc(env(safe-area-inset-top) + 10px) 14px 8px; }
-  .top { display: flex; align-items: center; gap: 10px; }
-  .logo { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 17px; letter-spacing: -.01em; }
-  .pulse { width: 9px; height: 9px; border-radius: 50%; background: var(--c-prodotti); box-shadow: 0 0 0 0 rgba(79,209,165,.6); animation: p 2.4s infinite; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--tx); font-family: var(--ff); font-size: calc(15px * var(--s)); line-height: var(--lh); }
+  [data-font="legg"] body { letter-spacing: .01em; }
+  a { color: inherit; text-decoration: none; }
+  button, input, select { font-family: inherit; }
+  button { font-size: inherit; color: inherit; background: none; border: 0; cursor: pointer; padding: 0; }
+  [hidden] { display: none !important; }
+
+  /* Intestazione: si ritira scorrendo verso il basso, torna scorrendo verso l'alto */
+  header { position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--bg) 92%, transparent);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-bottom: 1px solid var(--line);
+    padding: calc(env(safe-area-inset-top) + 10px) 14px 8px; transition: transform .22s ease; }
+  header.su { transform: translateY(-100%); }
+  .top { display: flex; align-items: center; gap: 8px; max-width: 760px; margin: 0 auto; }
+  .logo { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: calc(17px * var(--s)); letter-spacing: -.01em; }
+  .pulse { width: 9px; height: 9px; border-radius: 50%; background: var(--c-prodotti); animation: p 2.4s infinite; }
   .pulse.vecchio { background: var(--c-banche); animation: none; }
   @keyframes p { 0% { box-shadow: 0 0 0 0 rgba(79,209,165,.55); } 70% { box-shadow: 0 0 0 9px rgba(79,209,165,0); } 100% { box-shadow: 0 0 0 0 rgba(79,209,165,0); } }
-  .stato { margin-left: auto; font-size: 12px; color: var(--tx2); text-align: right; }
-  .btn-ic { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: var(--bg3); }
+  .stato { margin-left: auto; font-size: calc(11.5px * var(--s)); color: var(--tx2); text-align: right; line-height: 1.3; }
+  .btn-ic { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: var(--bg3); flex: none; }
   .btn-ic svg { width: 17px; height: 17px; }
+  .btn-ic.on { color: var(--acc); }
   .btn-ic.gira svg { animation: g 1s linear infinite; }
   @keyframes g { to { transform: rotate(360deg); } }
+  #barra-notizie { max-width: 760px; margin: 0 auto; }
+  #barra-notizie .segm { margin-top: 9px; }
 
-  .cerca { margin-top: 9px; display: flex; gap: 8px; }
+  .cerca { margin-top: 8px; display: flex; gap: 8px; }
   .cerca input { flex: 1; min-width: 0; background: var(--bg3); border: 1px solid var(--line); color: var(--tx);
-    border-radius: 10px; padding: 8px 11px; font: inherit; outline: none; }
-  .cerca input:focus { border-color: var(--acc); }
-  .sel { background: var(--bg3); border: 1px solid var(--line); border-radius: 10px; color: var(--tx); padding: 0 8px; font: inherit; }
+    border-radius: 10px; padding: 8px 11px; font-size: calc(15px * var(--s)); outline: none; }
+  .cerca input:focus, .campo input[type=text]:focus { border-color: var(--acc); }
+  .filtri-btn { display: flex; align-items: center; gap: 6px; padding: 0 12px; border-radius: 10px; background: var(--bg3);
+    border: 1px solid var(--line); font-size: calc(14px * var(--s)); color: var(--tx2); flex: none; }
+  .filtri-btn svg { width: 16px; height: 16px; }
+  .filtri-btn.on { border-color: var(--acc); color: var(--acc); }
+  .filtri-btn b { background: var(--acc); color: var(--su); border-radius: 9px; font-size: calc(11px * var(--s)); min-width: 18px; height: 18px; line-height: 18px; text-align: center; padding: 0 5px; }
 
-  .chips { display: flex; gap: 6px; overflow-x: auto; padding: 9px 0 1px; scrollbar-width: none; }
+  .chips { display: flex; gap: 6px; overflow-x: auto; padding: 8px 0 1px; scrollbar-width: none; }
   .chips::-webkit-scrollbar { display: none; }
   .chip { flex: none; padding: 5px 11px; border-radius: 999px; background: var(--bg3); border: 1px solid var(--line);
-    color: var(--tx2); font-size: 13px; white-space: nowrap; display: flex; gap: 6px; align-items: center; }
-  .chip .n { font-size: 11px; color: var(--tx3); font-variant-numeric: tabular-nums; }
-  .chip.on { color: var(--bg); background: var(--chip, var(--acc)); border-color: transparent; font-weight: 600; }
-  .chip.on .n { color: rgba(11,13,18,.65); }
-  .chips.tk .chip { font-size: 12px; padding: 3px 9px; font-variant-numeric: tabular-nums; }
-  .chip.pri.on { background: var(--tx); }
+    color: var(--tx2); font-size: calc(13px * var(--s)); white-space: nowrap; display: flex; gap: 6px; align-items: center; }
+  .chip .n { font-size: calc(11px * var(--s)); color: var(--tx3); font-variant-numeric: tabular-nums; }
+  .chip.on { color: var(--su); background: var(--chip, var(--acc)); border-color: transparent; font-weight: 600; }
+  .chip.on .n { color: color-mix(in srgb, var(--su) 70%, transparent); }
+  .chips.attivi .chip { font-size: calc(12px * var(--s)); padding: 3px 9px; border-color: var(--acc); color: var(--acc); }
+  .chips.attivi .chip::after { content: "×"; font-size: calc(14px * var(--s)); line-height: 1; }
+  .chips.attivi .chip.vai { border-style: dashed; }
+  .chips.attivi .chip.vai::after { content: "→"; }
+  .chips.tk .chip { font-size: calc(12px * var(--s)); padding: 4px 10px; }
 
-  main { max-width: 760px; margin: 0 auto; padding: 8px 12px calc(env(safe-area-inset-bottom) + 40px); }
+  .segm { display: flex; background: var(--bg3); border-radius: 10px; padding: 3px; gap: 2px; }
+  .segm button { flex: 1; padding: 7px 4px; border-radius: 8px; font-size: calc(13px * var(--s)); color: var(--tx2); white-space: nowrap; }
+  .segm button.on { background: var(--bg2); color: var(--tx); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
+  .segm button .n { color: var(--tx3); font-weight: 400; font-size: calc(11.5px * var(--s)); }
+
+  main { max-width: 760px; margin: 0 auto; padding: 8px 12px calc(env(safe-area-inset-bottom) + 86px); }
+  .v-tit { font-size: calc(24px * var(--s)); font-weight: 700; letter-spacing: -.015em; margin: 10px 2px 4px; }
+  .nota { color: var(--tx3); font-size: calc(13px * var(--s)); margin: 0 2px 14px; }
 
   .nuove { position: sticky; top: 8px; z-index: 5; margin: 6px auto; display: none; width: max-content;
-    background: var(--acc); color: #0b0d12; font-weight: 600; font-size: 13px; padding: 7px 14px; border-radius: 999px;
-    box-shadow: 0 6px 20px rgba(0,0,0,.4); }
+    background: var(--acc); color: var(--su); font-weight: 600; font-size: calc(13px * var(--s)); padding: 7px 14px; border-radius: 999px;
+    box-shadow: 0 6px 20px rgba(0,0,0,.35); }
 
-  .segnali { background: linear-gradient(180deg, rgba(245,196,81,.08), rgba(245,196,81,.02));
-    border: 1px solid rgba(245,196,81,.25); border-radius: var(--r); padding: 12px 12px 4px; margin: 6px 0 14px; }
-  .seg-h { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; }
-  .seg-h b { color: var(--c-segnali); font-size: 13px; letter-spacing: .06em; text-transform: uppercase; }
-  .seg-h span { font-size: 12px; color: var(--tx3); }
-  .seg { display: grid; grid-template-columns: 26px 1fr; gap: 4px 8px; padding: 9px 0; border-top: 1px solid rgba(245,196,81,.12); }
+  /* Oggi */
+  .saluto { font-size: calc(24px * var(--s)); font-weight: 700; letter-spacing: -.015em; margin: 10px 2px 0; }
+  .data { color: var(--tx3); font-size: calc(13px * var(--s)); margin: 0 2px; text-transform: capitalize; }
+  .riep { display: flex; gap: 8px; margin: 12px 0 4px; }
+  .riep div { flex: 1; background: var(--bg2); border: 1px solid var(--line); border-radius: var(--r); padding: 10px 12px; }
+  .riep b { display: block; font-size: calc(22px * var(--s)); font-weight: 700; font-variant-numeric: tabular-nums; }
+  .riep span { font-size: calc(12px * var(--s)); color: var(--tx3); }
+  .sez-h { display: flex; align-items: baseline; justify-content: space-between; margin: 18px 2px 8px; gap: 10px; }
+  .sez-h h2 { margin: 0; font-size: calc(16px * var(--s)); }
+  .sez-h h2 small { color: var(--tx3); font-weight: 400; font-size: calc(12px * var(--s)); margin-left: 6px; }
+  .sez-h button, .sez-h a { font-size: calc(13px * var(--s)); color: var(--acc); flex: none; }
+  .cta { display: block; width: 100%; padding: 13px; border-radius: var(--r); background: var(--bg2); border: 1px solid var(--line);
+    color: var(--acc); font-weight: 600; text-align: center; margin: 16px 0 4px; font-size: calc(14.5px * var(--s)); }
+
+  .segnali { background: linear-gradient(180deg, rgba(245,196,81,.09), rgba(245,196,81,.02));
+    border: 1px solid rgba(245,196,81,.28); border-radius: var(--r); padding: 12px 12px 4px; margin: 6px 0 14px; }
+  .seg-h { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; flex-wrap: wrap; }
+  .seg-h b { color: var(--c-segnali); font-size: calc(13px * var(--s)); letter-spacing: .06em; text-transform: uppercase; }
+  .seg-h span { font-size: calc(12px * var(--s)); color: var(--tx3); }
+  .seg { display: grid; grid-template-columns: 26px 1fr; gap: 4px 8px; padding: 9px 0; border-top: 1px solid rgba(245,196,81,.14); }
   .seg:first-of-type { border-top: 0; }
-  .peso { font-size: 11px; color: var(--c-segnali); padding-top: 3px; letter-spacing: -1px; }
+  .peso { font-size: calc(11px * var(--s)); color: var(--c-segnali); padding-top: 3px; letter-spacing: -1px; }
   .seg .tt { font-weight: 600; }
-  .seg .pp { color: var(--tx2); font-size: 13.5px; }
-  .seg .mm { font-size: 12px; color: var(--tx3); display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 2px; }
-  .settori { border: 1px solid rgba(95,208,224,.25); background: linear-gradient(180deg, rgba(95,208,224,.07), rgba(95,208,224,.015));
+  .seg.letta .tt { color: var(--tx2); font-weight: 500; }
+  .seg .pp { color: var(--tx2); font-size: calc(13.5px * var(--s)); }
+  .seg .mm { font-size: calc(12px * var(--s)); color: var(--tx3); display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 2px; }
+  .mio { color: var(--acc); font-size: calc(11px * var(--s)); font-weight: 700; }
+  .settori { border: 1px solid rgba(95,208,224,.28); background: linear-gradient(180deg, rgba(95,208,224,.08), rgba(95,208,224,.015));
     border-radius: var(--r); padding: 10px 12px 4px; margin: 0 0 14px; }
   .settori .seg-h b { color: var(--c-settori); }
   .set-riga { display: grid; grid-template-columns: 9.5em 1fr; gap: 8px; width: 100%; text-align: left; padding: 8px 0;
-    border-top: 1px solid rgba(95,208,224,.12); font-size: 13.5px; }
+    border-top: 1px solid rgba(95,208,224,.14); font-size: calc(13.5px * var(--s)); }
   .set-riga:first-of-type { border-top: 0; }
   .set-riga b { color: var(--c-settori); font-weight: 600; }
   .set-riga span { color: var(--tx2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .set-card { background: var(--bg2); border: 1px solid var(--line); border-left: 3px solid var(--c-settori);
-    border-radius: var(--r); padding: 12px; margin: 0 0 10px; scroll-margin-top: 170px; }
-  .set-card h3 { margin: 0; font-size: 15.5px; color: var(--c-settori); }
-  .set-card .sint { margin: 8px 0; line-height: 1.5; }
-  .set-card .fonti { display: flex; flex-direction: column; gap: 5px; font-size: 13px; color: var(--tx2); }
+    border-radius: var(--r); padding: 12px; margin: 0 0 10px; scroll-margin-top: 20px; }
+  .set-card h3 { margin: 0; font-size: calc(15.5px * var(--s)); color: var(--c-settori); }
+  .set-card .sint { margin: 8px 0; }
+  .set-card .fonti { display: flex; flex-direction: column; gap: 5px; font-size: calc(13px * var(--s)); color: var(--tx2); }
   .set-card .fonti a { text-decoration: underline; text-decoration-color: var(--line); }
   .set-card .fonti a span { color: var(--tx3); }
-  button.tk { cursor: pointer; }
-  .altri { display: block; text-align: center; font-size: 13px; color: var(--c-segnali); padding: 8px 0; }
+  .altri { display: block; width: 100%; text-align: center; font-size: calc(13px * var(--s)); color: var(--c-segnali); padding: 8px 0; }
 
-  .gruppo { font-size: 12px; font-weight: 600; color: var(--tx3); text-transform: uppercase; letter-spacing: .08em;
-    padding: 14px 2px 6px; }
-  .voce { position: relative; display: block; padding: 11px 12px; margin: 0 0 6px; background: var(--bg2); border: 1px solid var(--line);
-    border-radius: var(--r); border-left: 3px solid var(--cc, var(--line)); }
+  /* Schede delle notizie */
+  .gruppo { font-size: calc(12px * var(--s)); font-weight: 600; color: var(--tx3); text-transform: uppercase; letter-spacing: .08em; padding: 14px 2px 6px; }
+  .barra-lette { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: calc(12.5px * var(--s)); color: var(--tx3); padding: 6px 2px 0; }
+  .barra-lette button { color: var(--acc); font-size: calc(12.5px * var(--s)); }
+  .voce { position: relative; display: flex; gap: 12px; align-items: flex-start; padding: 11px 12px 6px; margin: 0 0 6px;
+    background: var(--bg2); border: 1px solid var(--line); border-radius: var(--r); border-left: 3px solid var(--cc, var(--line)); }
   .voce:active { background: var(--bg3); }
-  .voce.con-img { display: flex; gap: 12px; align-items: flex-start; }
   .voce .corpo { flex: 1; min-width: 0; }
   .anteprima { flex: none; width: 84px; height: 84px; margin-top: 2px; border-radius: 10px;
     overflow: hidden; background: var(--bg3); display: grid; place-items: center; }
   .anteprima img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  .anteprima.sigla { background: color-mix(in srgb, var(--cc) 18%, var(--bg3)); color: var(--cc);
-    font-weight: 700; font-size: 20px; letter-spacing: -.02em; }
+  .anteprima.sigla { background: color-mix(in srgb, var(--cc) 18%, var(--bg3)); color: var(--cc); font-weight: 700; font-size: calc(20px * var(--s)); letter-spacing: -.02em; }
   @media (min-width: 600px) { .anteprima { width: 120px; height: 84px; } }
   .tl::after { content: ""; position: absolute; inset: 0; border-radius: var(--r); }
-  .alt a, .tk-f { position: relative; z-index: 1; }
-  .meta { display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--tx3); flex-wrap: wrap; }
-  .cat { color: var(--cc); font-weight: 600; text-transform: uppercase; letter-spacing: .05em; font-size: 10.5px; }
+  .riga button, .alt a { position: relative; z-index: 1; }
+  .meta { display: flex; align-items: center; gap: 7px; font-size: calc(12px * var(--s)); color: var(--tx3); flex-wrap: wrap; }
+  .cat { color: var(--cc); font-weight: 600; text-transform: uppercase; letter-spacing: .05em; font-size: calc(10.5px * var(--s)); }
   .fonte { color: var(--tx2); font-weight: 500; }
   .fonte.pri::after { content: " ✓"; color: var(--c-prodotti); }
   .nuovo { width: 6px; height: 6px; border-radius: 50%; background: var(--acc); }
-  .tit { margin-top: 3px; font-weight: 600; font-size: 15.5px; line-height: 1.35; }
+  .tit { margin-top: 3px; font-weight: 600; font-size: calc(15.5px * var(--s)); line-height: 1.35; }
   .voce.letta .tit { color: var(--tx2); font-weight: 500; }
-  .snip { margin-top: 4px; color: var(--tx2); font-size: 13.5px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  .riga { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 7px; align-items: center; }
-  .tk { font-size: 11.5px; font-weight: 600; padding: 1px 7px; border-radius: 6px; background: var(--bg3); color: var(--tx); border: 1px solid var(--line); font-variant-numeric: tabular-nums; }
-  .alt { font-size: 12px; color: var(--tx3); }
+  .snip { margin-top: 4px; color: var(--tx2); font-size: calc(13.5px * var(--s)); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .riga { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; align-items: center; min-height: 30px; }
+  .tk { font-size: calc(11.5px * var(--s)); font-weight: 600; padding: 1px 7px; border-radius: 6px; background: var(--bg3); color: var(--tx); border: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+  .tk.mio { border-color: var(--acc); color: var(--acc); }
+  .alt { font-size: calc(12px * var(--s)); color: var(--tx3); }
   .alt a { color: var(--tx2); text-decoration: underline; text-decoration-color: var(--line); }
+  .azioni { margin-left: auto; display: flex; gap: 0; position: relative; z-index: 1; }
+  .ic { width: 32px; height: 30px; display: grid; place-items: center; border-radius: 8px; color: var(--tx3); }
+  .ic svg { width: 17px; height: 17px; }
+  .ic.on { color: var(--acc); }
+  .ic.on svg { fill: currentColor; }
+  [data-densita="compatta"] .voce { padding: 8px 10px 4px; margin-bottom: 4px; gap: 10px; }
+  [data-densita="compatta"] .anteprima { width: 58px; height: 58px; }
+  [data-densita="compatta"] .tit { font-size: calc(14.5px * var(--s)); }
+  [data-densita="compatta"] .snip { -webkit-line-clamp: 1; }
+  [data-densita="compatta"] .riga { margin-top: 3px; min-height: 26px; }
+  .no-img .anteprima { display: none; }
+  .no-snip .snip { display: none; }
 
   .vuoto { text-align: center; color: var(--tx3); padding: 50px 20px; }
-  .err { background: rgba(255,122,89,.1); border: 1px solid rgba(255,122,89,.3); color: #ffb7a5; border-radius: var(--r); padding: 10px 12px; font-size: 13px; margin: 8px 0; }
+  .vuoto b { display: block; color: var(--tx2); font-size: calc(16px * var(--s)); margin-bottom: 6px; }
+  .err { background: rgba(255,122,89,.1); border: 1px solid rgba(255,122,89,.3); color: var(--c-social); border-radius: var(--r); padding: 10px 12px; font-size: calc(13px * var(--s)); margin: 8px 0; }
   #fine { height: 1px; }
-  .piede { text-align: center; font-size: 12px; color: var(--tx3); padding: 20px 0; }
-  @media (min-width: 800px) { .voce:hover { border-color: #2f3647; } }
+  .piede { text-align: center; font-size: calc(12px * var(--s)); color: var(--tx3); padding: 20px 0; }
+  @media (min-width: 800px) { .voce:hover { border-color: color-mix(in srgb, var(--line) 60%, var(--tx3)); } }
 
   /* Tessere di mercato (widget TradingView) */
-  .mercati { display: flex; gap: 8px; overflow-x: auto; padding: 4px 0 8px; margin: 0 -2px 6px; scrollbar-width: none; }
+  .mercati { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 8px; scrollbar-width: none; }
   .mercati::-webkit-scrollbar { display: none; }
+  .griglia { display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 8px; }
   .tessera { position: relative; flex: none; width: 168px; height: 150px; border-radius: var(--r); overflow: hidden;
     background: var(--bg2); border: 1px solid var(--line); }
-  .tessera .tradingview-widget-container, .tessera .tradingview-widget-container__widget { width: 100%; height: 100%; }
-  .tessera .apri { position: absolute; inset: 0; z-index: 2; }  /* il tocco apre il nostro grafico, non TradingView */
-  .tessera:has(iframe) .nome-t { display: none; }  /* segnaposto finche' il widget non carica */
-  .tessera .nome-t { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--tx3); font-size: 13px; }
-  .attrib { font-size: 11px; color: var(--tx3); margin: -2px 2px 8px; }
+  .griglia .tessera { width: auto; }
+  .tessera .tv, .tessera .tradingview-widget-container, .tessera .tradingview-widget-container__widget { width: 100%; height: 100%; }
+  .tessera .apri { position: absolute; inset: 0; z-index: 2; }
+  .tessera:has(iframe) .nome-t { display: none; }
+  .tessera .nome-t { position: absolute; left: 12px; top: 12px; color: var(--tx2); font-size: calc(13px * var(--s)); font-weight: 600; }
+  .tessera.solo { display: flex; flex-direction: column; justify-content: flex-end; padding: 12px; }
+  .tessera.solo b { font-size: calc(18px * var(--s)); }
+  .tessera.solo span { font-size: calc(12px * var(--s)); color: var(--tx3); }
+  .stella { position: absolute; z-index: 3; top: 6px; right: 6px; width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center;
+    background: color-mix(in srgb, var(--bg2) 80%, transparent); color: var(--tx3); }
+  .stella svg { width: 16px; height: 16px; }
+  .stella.on { color: var(--c-segnali); }
+  .stella.on svg { fill: currentColor; }
+  .riga-t { display: flex; align-items: center; gap: 10px; padding: 10px 2px; border-top: 1px solid var(--line); }
+  .riga-t:first-child { border-top: 0; }
+  .riga-t .nm { flex: 1; min-width: 0; }
+  .riga-t .nm small { color: var(--tx3); margin-left: 6px; }
+  .riga-t .stella { position: static; background: var(--bg3); }
+  .lnk { font-size: calc(13px * var(--s)); color: var(--acc); font-weight: 600; }
+  .scatola { background: var(--bg2); border: 1px solid var(--line); border-radius: var(--r); padding: 4px 12px; }
+  .aggiungi { display: flex; gap: 8px; margin: 10px 0 4px; }
+  .aggiungi input { flex: 1; min-width: 0; background: var(--bg3); border: 1px solid var(--line); color: var(--tx); border-radius: 10px; padding: 9px 11px; font-size: calc(14px * var(--s)); outline: none; }
+  .attrib { font-size: calc(11px * var(--s)); color: var(--tx3); margin: 2px 2px 8px; }
   .attrib a { text-decoration: underline; text-decoration-color: var(--line); }
-  .vai-grafico { font-size: 12px; font-weight: 600; color: var(--acc); padding: 3px 10px; border: 1px solid var(--acc);
-    border-radius: 999px; flex: none; white-space: nowrap; }
+
+  /* Barra delle sezioni in basso */
+  .tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: flex; justify-content: center;
+    background: color-mix(in srgb, var(--bg2) 94%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+  .tabbar button { flex: 1; max-width: 160px; display: flex; flex-direction: column; align-items: center; gap: 2px;
+    padding: 8px 0 7px; color: var(--tx3); font-size: calc(11px * var(--s)); position: relative; }
+  .tabbar button.on { color: var(--acc); font-weight: 600; }
+  .tabbar svg { width: 22px; height: 22px; }
+  .tabbar button.on svg { stroke-width: 2.3; }
+  .badge { position: absolute; top: 4px; left: calc(50% + 7px); min-width: 17px; height: 17px; padding: 0 5px; border-radius: 9px;
+    background: var(--acc); color: var(--su); font-size: calc(10px * var(--s)); font-weight: 700; line-height: 17px; text-align: center; }
+
+  /* Foglio dal basso (filtri e menu della notizia) */
+  .velo { position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 40; opacity: 0; pointer-events: none; transition: opacity .2s; }
+  .velo.on { opacity: 1; pointer-events: auto; }
+  .foglio { position: fixed; left: 0; right: 0; bottom: 0; z-index: 41; max-height: 86vh; overflow-y: auto; background: var(--bg2);
+    border-radius: 18px 18px 0 0; border-top: 1px solid var(--line); padding: 6px 16px calc(env(safe-area-inset-bottom) + 16px);
+    transform: translateY(105%); transition: transform .22s ease; max-width: 640px; margin: 0 auto; visibility: hidden; }
+  .foglio.on { transform: none; visibility: visible; }
+  .maniglia { width: 38px; height: 4px; border-radius: 2px; background: var(--line); margin: 4px auto 10px; }
+  .f-h { font-weight: 700; font-size: calc(16px * var(--s)); margin: 4px 0 8px; }
+  .f-tit { font-weight: 600; font-size: calc(14.5px * var(--s)); color: var(--tx2); margin: 0 0 6px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .f-sez { font-size: calc(12px * var(--s)); color: var(--tx3); text-transform: uppercase; letter-spacing: .08em; margin: 16px 0 7px; }
+  .interr { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 0; border-top: 1px solid var(--line); width: 100%; text-align: left; font-size: calc(14.5px * var(--s)); }
+  .interr small { display: block; color: var(--tx3); font-size: calc(12px * var(--s)); }
+  .sw { width: 42px; height: 24px; border-radius: 12px; background: var(--bg3); border: 1px solid var(--line); position: relative; flex: none; transition: .15s; }
+  .sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: var(--tx3); transition: .15s; }
+  .sw.on { background: var(--acc); border-color: transparent; }
+  .sw.on::after { left: 20px; background: #fff; }
+  .menu-v a, .menu-v button { display: flex; gap: 12px; align-items: center; padding: 12px 2px; border-top: 1px solid var(--line); width: 100%; text-align: left; font-size: calc(15px * var(--s)); }
+  .menu-v svg { width: 19px; height: 19px; color: var(--tx2); flex: none; }
+  .f-azioni { display: flex; gap: 8px; margin-top: 18px; }
+  .btn { flex: 1; padding: 11px 12px; border-radius: 12px; background: var(--bg3); font-weight: 600; text-align: center; font-size: calc(14px * var(--s)); }
+  .btn.pri { background: var(--acc); color: var(--su); }
+  .btn.peric { color: var(--c-social); }
+
+  .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 72px); z-index: 50; transform: translate(-50%, 20px);
+    background: var(--tx); color: var(--bg); padding: 10px 14px; border-radius: 12px; font-size: calc(13.5px * var(--s)); display: flex; gap: 14px; align-items: center;
+    opacity: 0; pointer-events: none; transition: .2s; max-width: calc(100vw - 32px); box-shadow: 0 8px 24px rgba(0,0,0,.3); }
+  .toast.on { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+  .toast button { color: var(--acc); font-weight: 700; filter: brightness(.8); }
+
+  /* Impostazioni */
+  .imp { background: var(--bg2); border: 1px solid var(--line); border-radius: var(--r); padding: 2px 14px 6px; margin: 0 0 14px; }
+  .imp h2 { font-size: calc(12px * var(--s)); color: var(--tx3); text-transform: uppercase; letter-spacing: .08em; margin: 12px 0 2px; }
+  .campo { padding: 11px 0; border-top: 1px solid var(--line); }
+  .imp h2 + .campo { border-top: 0; }
+  .campo > label, .campo > .lab { display: flex; justify-content: space-between; font-size: calc(14.5px * var(--s)); margin-bottom: 8px; }
+  .campo > .lab span { color: var(--tx3); font-variant-numeric: tabular-nums; }
+  .colori { display: flex; gap: 10px; flex-wrap: wrap; }
+  .colore { width: 34px; height: 34px; border-radius: 50%; background: var(--c); border: 2px solid transparent; }
+  .colore.on { border-color: var(--tx); box-shadow: inset 0 0 0 3px var(--bg2); }
+  input[type=range] { width: 100%; accent-color: var(--acc); }
+  .prova { pointer-events: none; margin-top: 4px; }
+  .elenco-n { display: flex; align-items: center; gap: 8px; padding: 9px 0; border-top: 1px solid var(--line); font-size: calc(14px * var(--s)); }
+  .elenco-n:first-child { border-top: 0; }
+  .elenco-n .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .elenco-n .nm small { color: var(--tx3); margin-left: 6px; }
+  .mini { padding: 5px 10px; border-radius: 8px; background: var(--bg3); font-size: calc(12.5px * var(--s)); color: var(--tx2); }
+  .bottoni { display: flex; gap: 8px; flex-wrap: wrap; padding: 10px 0; }
+  .bottoni .btn { flex: 1 1 140px; }
 
   /* Pagina del grafico */
   #grafico { position: fixed; inset: 0; z-index: 30; background: var(--bg); overflow-y: auto; display: none; }
   #grafico.on { display: block; }
   body.grafico-aperto { overflow: hidden; }
-  .g-top { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 10px; background: rgba(11,13,18,.95);
+  .g-top { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 10px; background: color-mix(in srgb, var(--bg) 95%, transparent);
     border-bottom: 1px solid var(--line); padding: calc(env(safe-area-inset-top) + 10px) 12px 10px; }
-  .g-top h2 { margin: 0; font-size: 17px; }
-  .g-top span { color: var(--tx3); font-size: 12px; }
+  .g-top h2 { margin: 0; font-size: calc(17px * var(--s)); }
+  .g-top span { color: var(--tx3); font-size: calc(12px * var(--s)); }
+  .g-top .stella { position: static; margin-left: auto; background: var(--bg3); width: 34px; height: 34px; }
   .g-corpo { max-width: 900px; margin: 0 auto; padding: 10px 12px calc(env(safe-area-inset-bottom) + 30px); }
   .g-chart { height: 62vh; min-height: 380px; border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
   .g-chart .tradingview-widget-container, .g-chart .tradingview-widget-container__widget { width: 100%; height: 100%; }
 </style>
 </head>
 <body>
-<header>
+<header id="testa">
   <div class="top">
     <div class="logo"><span class="pulse" id="pulse"></span>Radar AI</div>
     <div class="stato" id="stato">caricamento…</div>
     <button class="btn-ic" id="ricarica" aria-label="Aggiorna">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>
     </button>
+    <button class="btn-ic" id="ingranaggio" data-vai="impostazioni" aria-label="Impostazioni">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+    </button>
   </div>
-  <div class="cerca">
-    <input id="q" type="search" placeholder="Cerca: Nvidia, capex, Altman…" autocomplete="off">
-    <select class="sel" id="fin" aria-label="Periodo">
-      <option value="6">6 ore</option>
-      <option value="24" selected>24 ore</option>
-      <option value="72">3 giorni</option>
-      <option value="168">7 giorni</option>
-      <option value="720">30 giorni</option>
-    </select>
+  <div id="barra-notizie" hidden>
+    <div class="segm" id="segm-notizie"></div>
+    <div id="barra-feed">
+      <div class="cerca">
+        <input id="q" type="search" placeholder="Cerca: Nvidia, capex, Altman…" autocomplete="off">
+        <button class="filtri-btn" id="filtri-btn" data-azione="filtri"></button>
+      </div>
+      <div class="chips" id="cats"></div>
+      <div class="chips attivi" id="attivi"></div>
+    </div>
   </div>
-  <div class="chips" id="cats"></div>
-  <div class="chips tk" id="tks"></div>
 </header>
 
 <main>
   <button class="nuove" id="nuove"></button>
   <div id="errori"></div>
-  <section id="mercati-box"></section>
-  <section id="segnali"></section>
-  <section id="settori"></section>
-  <section id="lista"></section>
-  <div id="fine"></div>
-  <div class="piede" id="piede"></div>
+
+  <section id="v-oggi" class="vista">
+    <div id="oggi-testa"></div>
+    <div class="sez-h"><h2>My Radar AI</h2><button data-vai="mercati">Modifica</button></div>
+    <div class="mercati" id="oggi-tessere"></div>
+    <div class="attrib">Quotazioni di <a href="https://it.tradingview.com/" target="_blank" rel="noopener">TradingView</a></div>
+    <div id="oggi-resto"></div>
+  </section>
+
+  <section id="v-notizie" class="vista" hidden>
+    <div id="n-segnali"></div>
+    <div id="n-settori"></div>
+    <div id="lista"></div>
+    <div id="fine"></div>
+    <div class="piede" id="piede"></div>
+  </section>
+
+  <section id="v-mercati" class="vista" hidden>
+    <h1 class="v-tit">Mercati</h1>
+    <p class="nota">Tocca una tessera per il grafico con le notizie del Radar. La stella aggiunge o toglie un titolo da My Radar AI.</p>
+    <div class="sez-h"><h2>My Radar AI <small id="m-n"></small></h2></div>
+    <div class="griglia" id="m-mie"></div>
+    <div class="aggiungi">
+      <input id="m-nuovo" type="text" placeholder="Aggiungi un ticker: PLTR, ASML, NYSE:ORCL…" autocomplete="off" autocapitalize="characters">
+      <button class="btn pri" style="flex:none" data-azione="aggiungi-simbolo">Aggiungi</button>
+    </div>
+    <div class="sez-h"><h2>Indici e tassi</h2></div>
+    <div class="griglia" id="m-indici"></div>
+    <div class="sez-h"><h2>Titoli AI</h2></div>
+    <div class="griglia" id="m-titoli"></div>
+    <div class="sez-h"><h2>Altri titoli del feed</h2></div>
+    <div class="scatola" id="m-altri"></div>
+    <div class="attrib" style="margin-top:10px">Quotazioni di <a href="https://it.tradingview.com/" target="_blank" rel="noopener">TradingView</a></div>
+  </section>
+
+  <section id="v-salvati" class="vista" hidden><div id="salvati-c"></div></section>
+  <section id="v-impostazioni" class="vista" hidden><div id="imp-c"></div></section>
 </main>
+
+<nav class="tabbar" id="tabbar">
+  <button data-vai="oggi" data-tab="oggi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>Oggi</button>
+  <button data-vai="notizie" data-tab="notizie"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 13h10M7 17h6"/></svg>Notizie<span class="badge" id="b-notizie" hidden></span></button>
+  <button data-vai="mercati" data-tab="mercati"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>Mercati</button>
+  <button data-vai="salvati" data-tab="salvati"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-6-4-6 4z"/></svg>Salvati<span class="badge" id="b-salvati" hidden></span></button>
+</nav>
+
+<div class="velo" id="velo"></div>
+<div class="foglio" id="foglio" role="dialog" aria-modal="true"><div class="maniglia"></div><div id="foglio-c"></div></div>
+<div class="toast" id="toast" role="status"></div>
+<input type="file" id="importa" accept="application/json,.json" hidden>
 
 <section id="grafico" aria-label="Grafico">
   <div class="g-top">
@@ -189,6 +387,7 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg>
     </button>
     <div><h2 id="g-titolo"></h2><span id="g-sotto"></span></div>
+    <button class="stella" id="g-stella" aria-label="My Radar AI"></button>
   </div>
   <div class="g-corpo">
     <div class="g-chart" id="g-chart"></div>
@@ -200,9 +399,9 @@
 
 <script>
 "use strict";
+// --- Costanti ---
 const CATS = [
-  ["tutto", "Tutto", "var(--acc)"], ["segnali", "★ Segnali", "var(--c-segnali)"],
-  ["settori", "Settori", "var(--c-settori)"],
+  ["tutto", "Tutto", "var(--acc)"],
   ["builder", "Builder", "var(--c-builder)"], ["leader", "Leader", "var(--c-leader)"],
   ["prodotti", "Prodotti", "var(--c-prodotti)"], ["banche", "Banche", "var(--c-banche)"],
   ["hedge", "Hedge Fund", "var(--c-hedge)"],
@@ -211,87 +410,15 @@ const CATS = [
 ];
 const COL = Object.fromEntries(CATS.map(c => [c[0], c[2]]));
 const NOME = Object.fromEntries(CATS.map(c => [c[0], c[1]]));
+const VISTE = ["oggi", "notizie", "mercati", "salvati", "impostazioni"];
+const MODI = ["feed", "segnali", "settori"];
+const PERIODI = [[6, "6 ore"], [24, "24 ore"], [72, "3 giorni"], [168, "7 giorni"], [720, "30 giorni"]];
 const PASSO = 40;
+const ACCENTI = [["#7aa2ff", "Blu"], ["#4fd1a5", "Verde"], ["#f5c451", "Oro"], ["#b892ff", "Viola"], ["#ff6fa8", "Rosa"], ["#ff9f5a", "Arancio"], ["#5fd0e0", "Ciano"], ["#9aa1b2", "Grigio"]];
+const DEF_CFG = { tema: "scuro", acc: "#7aa2ff", font: "sans", scala: 100, densita: "comoda", img: true, snip: true, apertura: "oggi", nSeg: 5 };
+const DEF_WATCH = ["SPX", "NDX", "SOX", "NVDA", "MSFT", "GOOGL", "AMZN", "META"];
+const MAX_SALVATI = 300, MAX_LETTE = 4000;
 
-const mem = {
-  get(k, d) { try { const v = localStorage.getItem("radar:" + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
-  set(k, v) { try { localStorage.setItem("radar:" + k, JSON.stringify(v)); } catch {} },
-};
-const st = {
-  feed: null, seg: null, cat: (c => c === "finanziari" ? "banche" : c)(mem.get("cat", "tutto")),  // "finanziari" e' stata divisa in banche e hedge
-  tk: mem.get("tk", null), pri: mem.get("pri", false),
-  ore: mem.get("ore", 24), q: "", mostrati: 0, filtrate: [], inAttesa: null,
-  visita: mem.get("visita", 0), lette: new Set(mem.get("lette", [])),
-};
-const $ = id => document.getElementById(id);
-const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const urlOk = u => /^https?:\/\//i.test(u) ? u : "#";
-
-function fa(ts) {
-  const s = Date.now() / 1000 - ts;
-  if (s < 60) return "ora";
-  if (s < 3600) return Math.floor(s / 60) + " min";
-  if (s < 86400) return Math.floor(s / 3600) + " h";
-  return Math.floor(s / 86400) + " g";
-}
-const fmtGiorno = new Intl.DateTimeFormat("it-IT", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Rome" });
-const fmtGiornoChiave = new Intl.DateTimeFormat("it-IT", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: "Europe/Rome" });
-function gruppo(ts) {
-  const ora = Date.now() / 1000;
-  if (ora - ts < 3600) return "Ultima ora";
-  const k = fmtGiornoChiave.format(ts * 1000);
-  if (k === fmtGiornoChiave.format(ora * 1000)) return "Oggi";
-  if (k === fmtGiornoChiave.format((ora - 86400) * 1000)) return "Ieri";
-  return fmtGiorno.format(ts * 1000);
-}
-
-async function carica(silenzioso) {
-  $("ricarica").classList.add("gira");
-  try {
-    const t = Date.now();
-    const [f, s] = await Promise.all([
-      fetch("feed.json?t=" + t, { cache: "no-store" }).then(r => { if (!r.ok) throw new Error("feed " + r.status); return r.json(); }),
-      fetch("segnali.json?t=" + t, { cache: "no-store" }).then(r => r.ok ? r.json() : null).catch(() => null),
-    ]);
-    if (silenzioso && st.feed) {
-      const noti = new Set(st.feed.voci.map(v => v.id));
-      const n = f.voci.filter(v => !noti.has(v.id)).length;
-      st.seg = s;
-      if (n > 0) { st.inAttesa = f; $("nuove").textContent = `↑ ${n} nuove notizie`; $("nuove").style.display = "block"; }
-      else { st.feed.agg = f.agg; st.feed.fonti_ok = f.fonti_ok; }
-      stato();
-      if (["segnali", "settori", "tutto"].includes(st.cat)) disegnaSegnali();
-    } else {
-      st.feed = f; st.seg = s; tutto();
-    }
-  } catch (e) {
-    $("errori").innerHTML = `<div class="err">Feed non raggiungibile (${esc(e.message)}). Riprovo tra poco.</div>`;
-  } finally {
-    $("ricarica").classList.remove("gira");
-  }
-}
-
-function stato() {
-  const f = st.feed; if (!f) return;
-  const eta = (Date.now() - Date.parse(f.agg)) / 60000;
-  $("stato").innerHTML = `agg. ${eta < 1 ? "ora" : Math.round(eta) + " min fa"}<br>${f.voci.length} notizie · ${f.fonti_ok}/${f.fonti_tot} fonti`;
-  $("pulse").classList.toggle("vecchio", eta > 45);
-}
-
-function applicaFiltri() {
-  const lim = Date.now() / 1000 - st.ore * 3600;
-  const q = st.q.trim().toLowerCase();
-  const base = st.feed.voci.filter(v => v.ts >= lim && (!st.pri || v.p) && (!q || (v.t + " " + v.s + " " + v.f + " " + v.k.join(" ")).toLowerCase().includes(q)));
-  const conta = { tutto: base.length };
-  for (const v of base) conta[v.c] = (conta[v.c] || 0) + 1;
-  const tkc = {};
-  for (const v of base) if (st.cat === "tutto" || v.c === st.cat) for (const k of v.k) tkc[k] = (tkc[k] || 0) + 1;
-  st.filtrate = base.filter(v => (st.cat === "tutto" || v.c === st.cat) && (!st.tk || v.k.includes(st.tk)));
-  if (st.cat === "segnali" || st.cat === "settori") st.filtrate = [];
-  return { conta, tkc };
-}
-
-// --- Mercati: tessere e pagina del grafico (widget TradingView) ---
 // chiave interna -> [simbolo TradingView, nome, ticker del feed collegati]
 const MERCATI = [
   ["SPX", "FOREXCOM:SPXUSD", "S&P 500", []],
@@ -308,15 +435,234 @@ const MERCATI = [
   ["MU", "NASDAQ:MU", "Micron", ["MU"]],
   ["TSM", "NYSE:TSM", "TSMC", ["TSM"]],
 ];
-// Ticker del feed senza tessera ma con un grafico disponibile.
+const INDICI = ["SPX", "NDX", "SOX", "VIX", "US10Y"];
+// Ticker del feed senza tessera fissa ma con un grafico disponibile.
 const ALTRI_SIMBOLI = { AMD: "NASDAQ:AMD", QCOM: "NASDAQ:QCOM", INTC: "NASDAQ:INTC", LRCX: "NASDAQ:LRCX", SNDK: "NASDAQ:SNDK",
   ORCL: "NYSE:ORCL", CRWV: "NASDAQ:CRWV", PLTR: "NASDAQ:PLTR", NOW: "NYSE:NOW", TEAM: "NASDAQ:TEAM", AAPL: "NASDAQ:AAPL", TSLA: "NASDAQ:TSLA" };
+
+const IC = {
+  segnalibro: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 3h12v18l-6-4-6 4z"/></svg>',
+  altro: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>',
+  stella: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/></svg>',
+  apri: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>',
+  condividi: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4"/></svg>',
+  grafico: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>',
+  occhio: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6 0 10 7 10 7a17 17 0 0 1-3.2 3.9M6.6 6.6C3.9 8.4 2 12 2 12s4 7 10 7c1.6 0 3-.4 4.3-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>',
+  filtri: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M7 12h10M10 18h4"/></svg>',
+  su: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 15l6-6 6 6"/></svg>',
+  giu: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg>',
+};
+
+// --- Stato, salvato sul dispositivo (localStorage, chiavi "radar:...") ---
+const mem = {
+  get(k, d) { try { const v = localStorage.getItem("radar:" + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem("radar:" + k, JSON.stringify(v)); } catch {} },
+  del(k) { try { localStorage.removeItem("radar:" + k); } catch {} },
+};
+// Categorie salvate dalle versioni precedenti: "finanziari" e' stata divisa, segnali e settori ora sono viste.
+const vecchiaCat = mem.get("cat", "tutto");
+const st = {
+  feed: null, seg: null, perId: new Map(),
+  cat: vecchiaCat === "finanziari" ? "banche" : ["segnali", "settori"].includes(vecchiaCat) ? "tutto" : vecchiaCat,
+  modo: "feed", vista: null, scroll: {}, vaiA: null,
+  tk: mem.get("tk", null), pri: mem.get("pri", false), mia: mem.get("mia", false),
+  ore: mem.get("ore", 24), q: "", mostrati: 0, filtrate: [], tkc: {}, inAttesa: null,
+  visita: mem.get("visita", 0), lette: new Set(mem.get("lette", [])),
+  cfg: { ...DEF_CFG, ...mem.get("cfg", {}) },
+  watch: mem.get("watch", null) || [...DEF_WATCH], simboli: mem.get("simboli", {}),
+  salvati: mem.get("salvati", []), nasc: { fonti: [], cat: [], ...mem.get("nasc", {}) },
+};
+if (!NOME[st.cat]) st.cat = "tutto";
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const urlOk = u => /^https?:\/\//i.test(u) ? u : "#";
+const ora = () => Date.now() / 1000;
+
+function fa(ts) {
+  const s = ora() - ts;
+  if (s < 60) return "ora";
+  if (s < 3600) return Math.floor(s / 60) + " min";
+  if (s < 86400) return Math.floor(s / 3600) + " h";
+  return Math.floor(s / 86400) + " g";
+}
+const fmtGiorno = new Intl.DateTimeFormat("it-IT", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Rome" });
+const fmtGiornoChiave = new Intl.DateTimeFormat("it-IT", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: "Europe/Rome" });
+const fmtOra = new Intl.DateTimeFormat("it-IT", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" });
+const fmtOraNum = new Intl.DateTimeFormat("it-IT", { hour: "numeric", hourCycle: "h23", timeZone: "Europe/Rome" });
+function gruppo(ts) {
+  const adesso = ora();
+  if (adesso - ts < 3600) return "Ultima ora";
+  const k = fmtGiornoChiave.format(ts * 1000);
+  if (k === fmtGiornoChiave.format(adesso * 1000)) return "Oggi";
+  if (k === fmtGiornoChiave.format((adesso - 86400) * 1000)) return "Ieri";
+  return fmtGiorno.format(ts * 1000);
+}
+
+// --- Preferenze dell'utente ---
+function temaEffettivo() {
+  const t = st.cfg.tema;
+  return t === "sistema" ? (matchMedia("(prefers-color-scheme: light)").matches ? "chiaro" : "scuro") : t;
+}
+const temaTV = () => temaEffettivo() === "chiaro" ? "light" : "dark";
+function applicaCfg() {
+  const c = st.cfg, r = document.documentElement;
+  r.dataset.tema = temaEffettivo(); r.dataset.font = c.font; r.dataset.densita = c.densita;
+  r.style.setProperty("--acc", c.acc); r.style.setProperty("--s", c.scala / 100);
+  r.classList.toggle("no-img", !c.img); r.classList.toggle("no-snip", !c.snip);
+  $("meta-tema").content = getComputedStyle(r).getPropertyValue("--bg").trim() || "#0b0d12";
+  if (c.font === "legg" && !$("font-legg")) {
+    const l = document.createElement("link");
+    l.id = "font-legg"; l.rel = "stylesheet";
+    l.href = "https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap";
+    document.head.appendChild(l);
+  }
+}
+let salvaCfgT;
+function salvaCfg() { clearTimeout(salvaCfgT); salvaCfgT = setTimeout(() => mem.set("cfg", st.cfg), 200); }
+matchMedia("(prefers-color-scheme: light)").addEventListener?.("change", () => { if (st.cfg.tema === "sistema") { applicaCfg(); render(); } });
+
+// --- My Radar AI (watchlist), salvati, nascosti, lette ---
 function mercato(k) {
   const m = MERCATI.find(x => x[0] === k);
   if (m) return { k, sym: m[1], nome: m[2], tk: m[3] };
-  return ALTRI_SIMBOLI[k] ? { k, sym: ALTRI_SIMBOLI[k], nome: k, tk: [k] } : null;
+  if (ALTRI_SIMBOLI[k]) return { k, sym: ALTRI_SIMBOLI[k], nome: k, tk: [k] };
+  if (st.simboli[k]) return { k, sym: st.simboli[k], nome: k, tk: [k] };
+  return null;
+}
+const inWatch = k => st.watch.includes(k);
+// Ticker che filtrano le notizie: gli indici (SPX, SOX...) non compaiono come ticker nelle notizie.
+function watchTk() {
+  return new Set(st.watch.filter(k => { const m = mercato(k); return !m || m.tk.includes(k); }));
+}
+function toggleWatch(k) {
+  const c = inWatch(k);
+  st.watch = c ? st.watch.filter(x => x !== k) : [...st.watch, k];
+  mem.set("watch", st.watch);
+  toast(c ? `${k} tolto da My Radar AI` : `${k} aggiunto a My Radar AI`, () => { st.watch = c ? [...st.watch, k] : st.watch.filter(x => x !== k); mem.set("watch", st.watch); render(); });
+  render();
+}
+const salvato = id => st.salvati.some(x => x.id === id);
+function toggleSalva(id) {
+  const i = st.salvati.findIndex(x => x.id === id);
+  if (i >= 0) {
+    const tolto = st.salvati.splice(i, 1)[0];
+    toast("Tolto dai salvati", () => { st.salvati.splice(i, 0, tolto); mem.set("salvati", st.salvati); render(); });
+  } else {
+    const v = trova(id); if (!v) return;
+    st.salvati.unshift({ ...v, sv: Math.floor(ora()) });
+    st.salvati = st.salvati.slice(0, MAX_SALVATI);
+    toast("Salvato per dopo");
+  }
+  mem.set("salvati", st.salvati);
+  document.querySelectorAll(`[data-salva="${CSS.escape(id)}"].ic`).forEach(b => b.classList.toggle("on", salvato(id)));
+  badges();
+  if (st.vista === "salvati") renderSalvati();
+}
+const trova = id => st.perId.get(id) || st.salvati.find(x => x.id === id);
+const nascosta = v => st.nasc.fonti.includes(v.f) || st.nasc.cat.includes(v.c);
+const visibili = () => (st.feed?.voci || []).filter(v => !nascosta(v));
+function nascondi(tipo, val) {
+  st.nasc[tipo] = [...new Set([...st.nasc[tipo], val])];
+  mem.set("nasc", st.nasc);
+  if (tipo === "cat" && st.cat === val) st.cat = "tutto";
+  toast(tipo === "fonti" ? `Notizie di ${val} nascoste` : `Categoria ${NOME[val] || val} nascosta`, () => mostra(tipo, val, true));
+  render();
+}
+function mostra(tipo, val, zitto) {
+  st.nasc[tipo] = st.nasc[tipo].filter(x => x !== val);
+  mem.set("nasc", st.nasc);
+  if (!zitto) toast(`${tipo === "fonti" ? val : NOME[val] || val} di nuovo visibile`);
+  render();
+}
+function salvaLette() { mem.set("lette", [...st.lette].slice(-MAX_LETTE)); }
+
+// --- Dati ---
+function indicizza() { st.perId = new Map((st.feed?.voci || []).map(v => [v.id, v])); }
+async function carica(silenzioso) {
+  $("ricarica").classList.add("gira");
+  try {
+    const t = Date.now();
+    const [f, s] = await Promise.all([
+      fetch("feed.json?t=" + t, { cache: "no-store" }).then(r => { if (!r.ok) throw new Error("feed " + r.status); return r.json(); }),
+      fetch("segnali.json?t=" + t, { cache: "no-store" }).then(r => r.ok ? r.json() : null).catch(() => null),
+    ]);
+    $("errori").innerHTML = "";
+    if (silenzioso && st.feed) {
+      const noti = new Set(st.feed.voci.map(v => v.id));
+      const n = f.voci.filter(v => !noti.has(v.id) && !nascosta(v)).length;
+      st.seg = s;
+      if (n > 0) { st.inAttesa = f; $("nuove").textContent = `↑ ${n} nuove notizie`; $("nuove").style.display = "block"; }
+      else { st.feed.agg = f.agg; st.feed.fonti_ok = f.fonti_ok; }
+      stato();
+      // Senza toccare la lista del feed (perderebbe la posizione), aggiorna segnali e settori.
+      if (st.vista === "oggi") renderOggi();
+      else if (st.vista === "notizie" && st.modo !== "feed") renderNotizie();
+    } else {
+      st.feed = f; st.seg = s; indicizza(); render();
+    }
+  } catch (e) {
+    $("errori").innerHTML = `<div class="err">Feed non raggiungibile (${esc(e.message)}). Riprovo tra poco.</div>`;
+    if (!st.feed) render();
+  } finally {
+    $("ricarica").classList.remove("gira");
+  }
+}
+function stato() {
+  const f = st.feed; if (!f) return;
+  const eta = (Date.now() - Date.parse(f.agg)) / 60000;
+  $("stato").innerHTML = `agg. ${eta < 1 ? "ora" : Math.round(eta) + " min fa"}<br>${f.voci.length} notizie · ${f.fonti_ok}/${f.fonti_tot} fonti`;
+  $("pulse").classList.toggle("vecchio", eta > 45);
+}
+function badges() {
+  const n = st.feed && st.visita > 0 ? visibili().filter(v => v.ts > st.visita && !st.lette.has(v.id)).length : 0;
+  const b = $("b-notizie"); b.hidden = !n; b.textContent = n > 99 ? "99+" : n;
+  const s = $("b-salvati"); s.hidden = !st.salvati.length; s.textContent = st.salvati.length;
 }
 
+// --- Navigazione: #oggi, #notizie/feed|segnali|settori, #mercati, #salvati, #impostazioni, #grafico/NVDA ---
+function vai(dest) {
+  const nuovo = "#" + dest;
+  if (location.hash === nuovo) { seguiHash(); return; }
+  // Le sezioni principali sostituiscono la voce di cronologia; impostazioni e grafico si aggiungono (il tasto indietro le chiude).
+  if (dest.startsWith("impostazioni") || dest.startsWith("grafico")) location.hash = dest; else location.replace(nuovo);
+}
+function seguiHash() {
+  const h = decodeURIComponent(location.hash.slice(1));
+  const g = h.match(/^grafico\/([A-Za-z0-9.:_-]+)$/);
+  if (g) { if (!st.vista) mostraVista(st.cfg.apertura); apriGrafico(g[1].toUpperCase()); return; }
+  chiudiGrafico();
+  const [v, m] = h.split("/");
+  mostraVista(VISTE.includes(v) ? v : st.cfg.apertura, m);
+}
+window.addEventListener("hashchange", seguiHash);
+function mostraVista(v, modo) {
+  const prima = st.vista, primoModo = st.modo;
+  if (prima) st.scroll[prima + (prima === "notizie" ? st.modo : "")] = window.scrollY;
+  st.vista = v;
+  if (v === "notizie") st.modo = MODI.includes(modo) ? modo : st.modo;
+  for (const x of VISTE) $("v-" + x).hidden = x !== v;
+  document.querySelectorAll("#tabbar [data-tab]").forEach(b => b.classList.toggle("on", b.dataset.tab === v));
+  $("ingranaggio").classList.toggle("on", v === "impostazioni");
+  $("barra-notizie").hidden = v !== "notizie";
+  $("testa").classList.remove("su");
+  chiudiFoglio();
+  renderVista(v);
+  if (prima !== v || primoModo !== st.modo) {
+    const y = st.scroll[v + (v === "notizie" ? st.modo : "")] || 0;
+    requestAnimationFrame(() => window.scrollTo(0, y));
+  }
+  if (st.vaiA) {
+    const el = $(st.vaiA); st.vaiA = null;
+    if (el) requestAnimationFrame(() => el.scrollIntoView({ block: "start" }));
+  }
+}
+function render() { stato(); badges(); if (st.vista) renderVista(st.vista); }
+function renderVista(v) {
+  ({ oggi: renderOggi, notizie: renderNotizie, mercati: renderMercati, salvati: renderSalvati, impostazioni: renderImpostazioni })[v]();
+}
+
+// --- Tessere TradingView, create solo quando entrano nello schermo ---
 function widgetTV(box, tipo, cfg) {
   box.innerHTML = "";
   const c = document.createElement("div");
@@ -329,145 +675,144 @@ function widgetTV(box, tipo, cfg) {
   c.appendChild(sc);
   box.appendChild(c);
 }
-
-let tessereFatte = false;
-function disegnaMercati() {
-  const box = $("mercati-box");
-  box.style.display = st.cat === "tutto" ? "" : "none";
-  if (tessereFatte || st.cat !== "tutto") return;
-  tessereFatte = true;  // i widget si creano una volta sola: ridisegnarli ricaricherebbe tutti gli iframe
-  box.innerHTML = `<div class="mercati" id="tessere">${MERCATI.map(([k, , nome]) =>
-    `<div class="tessera" id="tess-${k}"><span class="nome-t">${esc(nome)}</span></div>`).join("")}</div>
-    <div class="attrib">Quotazioni di <a href="https://it.tradingview.com/" target="_blank" rel="noopener">TradingView</a></div>`;
-  for (const [k, sym] of MERCATI) {
-    const t = $("tess-" + k);
-    const w = document.createElement("div"); w.style.cssText = "width:100%;height:100%";
-    t.appendChild(w);
-    widgetTV(w, "mini-symbol-overview", { symbol: sym, width: "100%", height: "100%", locale: "it", dateRange: "1D",
-      colorTheme: "dark", isTransparent: true, autosize: true, largeChartUrl: "", noTimeScale: true });
-    t.insertAdjacentHTML("beforeend", `<button class="apri" data-grafico="${k}" aria-label="Grafico ${esc(k)}"></button>`);
+const osservaTessere = new IntersectionObserver(es => {
+  for (const e of es) {
+    if (!e.isIntersecting) continue;
+    const t = e.target; osservaTessere.unobserve(t);
+    const w = document.createElement("div"); w.className = "tv"; t.prepend(w);
+    widgetTV(w, "mini-symbol-overview", { symbol: t.dataset.sym, width: "100%", height: "100%", locale: "it", dateRange: "1D",
+      colorTheme: temaTV(), isTransparent: true, autosize: true, largeChartUrl: "", noTimeScale: true });
   }
+}, { rootMargin: "150px" });
+const stellaHtml = k => `<button class="stella${inWatch(k) ? " on" : ""}" data-stella="${esc(k)}" aria-label="${inWatch(k) ? "Togli da" : "Aggiungi a"} My Radar AI">${IC.stella}</button>`;
+function tessereHtml(keys, conStella) {
+  const lim = ora() - 86400;
+  return keys.map(k => {
+    const m = mercato(k);
+    if (!m) {  // ticker senza grafico (es. societa' non quotate): tessera con il conteggio delle notizie
+      const n = visibili().filter(v => v.ts >= lim && v.k.includes(k)).length;
+      return `<div class="tessera solo"><button class="apri" data-vai-tk="${esc(k)}" aria-label="Notizie su ${esc(k)}"></button><b>${esc(k)}</b><span>${n} notizie in 24 h · senza grafico</span>${conStella ? stellaHtml(k) : ""}</div>`;
+    }
+    return `<div class="tessera" data-sym="${esc(m.sym)}"><span class="nome-t">${esc(m.nome)}</span><button class="apri" data-grafico="${esc(k)}" aria-label="Grafico ${esc(m.nome)}"></button>${conStella ? stellaHtml(k) : ""}</div>`;
+  }).join("");
+}
+// Ricostruisce le tessere solo se elenco o tema sono cambiati: ogni ricostruzione ricarica i widget.
+function riempiTessere(box, keys, conStella) {
+  const firma = keys.join(",") + "|" + temaTV() + "|" + conStella;
+  if (box.dataset.firma === firma) return;
+  box.dataset.firma = firma;
+  box.innerHTML = tessereHtml(keys, conStella);
+  box.querySelectorAll(".tessera[data-sym]").forEach(t => osservaTessere.observe(t));
 }
 
-let graficoAperto = null;
-function apriGrafico(k) {
-  const m = mercato(k);
-  if (!m) return chiudiGrafico();
-  $("grafico").classList.add("on"); document.body.classList.add("grafico-aperto");
-  $("g-titolo").textContent = m.nome;
-  $("g-sotto").textContent = m.sym;
-  if (graficoAperto !== m.sym) {
-    graficoAperto = m.sym;
-    widgetTV($("g-chart"), "advanced-chart", { autosize: true, symbol: m.sym, interval: "D", timezone: "Europe/Rome",
-      theme: "dark", style: "1", locale: "it", backgroundColor: "#0b0d12", allow_symbol_change: false,
-      hide_side_toolbar: false, withdateranges: true, calendar: false, support_host: "https://www.tradingview.com",
-      studies: ["MASimple@tv-basicstudies", "RSI@tv-basicstudies", "MACD@tv-basicstudies"] });
+// --- Oggi ---
+function renderOggi() {
+  const f = st.feed, adesso = new Date();
+  const h = +fmtOraNum.format(adesso);
+  const saluto = h < 5 ? "Buonanotte" : h < 13 ? "Buongiorno" : h < 18 ? "Buon pomeriggio" : "Buonasera";
+  let riep = "";
+  if (f) {
+    const vis = visibili(), seg = (st.seg?.segnali || []).filter(x => !st.nasc.fonti.includes(x.f));
+    const daVisita = st.visita > 0;
+    const nN = vis.filter(v => daVisita ? v.ts > st.visita : v.ts > ora() - 86400).length;
+    const nS = daVisita ? seg.filter(x => x.ts > st.visita).length : seg.length;
+    const nL = vis.filter(v => v.ts > ora() - 86400 && !st.lette.has(v.id)).length;
+    riep = `<div class="riep">
+      <div><b>${nN}</b><span>notizie ${daVisita ? "dall'ultima visita" : "nelle ultime 24 ore"}</span></div>
+      <div><b>${nS}</b><span>segnali ${daVisita ? "nuovi" : "di Claude"}</span></div>
+      <div><b>${nL}</b><span>da leggere in 24 h</span></div></div>`;
   }
-  // Notizie del Radar collegate: per ticker, oppure le fonti primarie piu' recenti per gli indici generali.
-  const voci = (st.feed?.voci || []).filter(v => m.tk.length ? v.k.some(x => m.tk.includes(x)) : v.p && v.c !== "social").slice(0, 30);
-  $("g-notizie-h").textContent = m.tk.length ? `Notizie su ${m.tk.length > 1 ? "semiconduttori" : m.tk[0]}` : "Ultime notizie";
-  $("g-notizie").innerHTML = voci.length ? voci.map(htmlVoce).join("") : `<div class="vuoto">Nessuna notizia recente nel Radar.</div>`;
-  $("grafico").scrollTop = 0;
-}
-function chiudiGrafico() {
-  $("grafico").classList.remove("on"); document.body.classList.remove("grafico-aperto");
-}
-function seguiHash() {
-  const m = location.hash.match(/^#grafico\/([A-Z0-9]+)$/);
-  if (m) apriGrafico(m[1]); else chiudiGrafico();
-}
-window.addEventListener("hashchange", seguiHash);
-$("indietro").addEventListener("click", () => { if (history.length > 1 && location.hash) history.back(); else location.hash = ""; });
+  $("oggi-testa").innerHTML = `<div class="saluto">${saluto}</div><div class="data">${esc(fmtGiorno.format(adesso))}</div>${riep}`;
 
-function disegnaChips(conta, tkc) {
-  conta.segnali = st.seg?.segnali?.length || 0;
-  conta.settori = settoriAttivi().length;
-  $("cats").innerHTML = CATS.map(([id, nome, col]) =>
-    `<button class="chip${st.cat === id ? " on" : ""}" style="--chip:${col}" data-cat="${id}">${nome}<span class="n">${conta[id] || 0}</span></button>`
-  ).join("") + `<button class="chip pri${st.pri ? " on" : ""}" data-pri="1">Solo fonti primarie</button>`;
-  const tks = Object.entries(tkc).sort((a, b) => b[1] - a[1]);
-  if (st.tk && !tkc[st.tk]) tks.unshift([st.tk, 0]);
-  $("tks").innerHTML = (st.tk && mercato(st.tk) ? `<button class="vai-grafico" data-grafico="${esc(st.tk)}">Grafico ${esc(st.tk)} →</button>` : "") +
-    tks.map(([k, n]) => `<button class="chip${st.tk === k ? " on" : ""}" data-tk="${k}">${k}<span class="n">${n}</span></button>`).join("");
-  $("tks").style.display = tks.length ? "" : "none";
+  const box = $("oggi-tessere");
+  if (st.watch.length) riempiTessere(box, st.watch, false);
+  else { box.dataset.firma = ""; box.innerHTML = `<button class="cta" style="margin:0" data-vai="mercati">★ Scegli i titoli di My Radar AI</button>`; }
+
+  if (!f) { $("oggi-resto").innerHTML = `<div class="vuoto">Caricamento…</div>`; return; }
+  let h2 = "";
+  const seg = (st.seg?.segnali || []).filter(x => !st.nasc.fonti.includes(x.f));
+  if (seg.length) h2 += segnaliHtml(seg, st.cfg.nSeg, true);
+  const set = settoriAttivi();
+  if (set.length) h2 += `<div class="settori"><div class="seg-h"><b>Settori</b><span>sintesi di Claude</span></div>` +
+    set.map(x => `<button class="set-riga" data-settore="${x.i}"><b>${esc(x.settore)}</b><span>${esc(primaFrase(x.sintesi))}</span></button>`).join("") + `</div>`;
+  const wt = watchTk();
+  if (wt.size) {
+    const mie = visibili().filter(v => v.ts > ora() - 172800 && v.k.some(k => wt.has(k))).slice(0, 5);
+    h2 += `<div class="sez-h"><h2>Su My Radar AI</h2>${mie.length ? `<button data-azione="solo-mia">Tutte →</button>` : ""}</div>` +
+      (mie.length ? mie.map(htmlVoce).join("") : `<div class="nota">Nessuna notizia nelle ultime 48 ore sui titoli di My Radar AI.</div>`);
+  }
+  const n24 = visibili().filter(v => v.ts > ora() - 86400).length;
+  h2 += `<button class="cta" data-vai="notizie/feed">Apri tutte le notizie · ${n24} nelle ultime 24 ore →</button>`;
+  $("oggi-resto").innerHTML = h2;
 }
 
-const fmtOra = new Intl.DateTimeFormat("it-IT", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" });
-const settoriAttivi = () => (st.seg?.settori || []).filter(x => x.sintesi);
+// --- Segnali e settori ---
+const settoriAttivi = () => (st.seg?.settori || []).map((x, i) => ({ ...x, i })).filter(x => x.sintesi);
 const primaFrase = t => (String(t).match(/^.*?[.!?](?=\s|$)/) || [t])[0];
-
-function disegnaSettori() {
-  const box = $("settori");
-  const s = st.seg;
-  const lista = settoriAttivi().map((x, i) => ({ ...x, i })).filter(x => !st.tk || x.aziende.includes(st.tk));
-  if (st.cat === "tutto") {
-    box.innerHTML = lista.length ? `<div class="settori"><div class="seg-h"><b>Settori</b><span>sintesi di Claude</span></div>` +
-      lista.map(x => `<button class="set-riga" data-cat="settori" data-settore="${x.i}"><b>${esc(x.settore)}</b><span>${esc(primaFrase(x.sintesi))}</span></button>`).join("") + `</div>` : "";
-    return;
-  }
-  if (st.cat !== "settori") { box.innerHTML = ""; return; }
-  if (!lista.length) {
-    box.innerHTML = `<div class="vuoto">Nessuna sintesi di settore${st.tk ? " per " + esc(st.tk) : ""}.<br>Le sintesi arrivano con i segnali di Claude.</div>`;
-    return;
-  }
+function segnaliHtml(lista, n, conTutti) {
+  const s = st.seg, wt = watchTk();
+  const eta = Math.round((Date.now() - Date.parse(s.agg)) / 60000);
+  const etaTxt = eta < 1 ? "ora" : eta < 90 ? eta + " min fa" : "alle " + fmtOra.format(Date.parse(s.agg));
+  return `<div class="segnali"><div class="seg-h"><b>★ Segnali</b><span>scelti da Claude · ${etaTxt}${s.prossimi ? " · prossimi alle " + esc(s.prossimi) : ""}</span></div>` +
+    lista.slice(0, n).map(x => `<a class="seg${st.lette.has(x.id) ? " letta" : ""}" href="${esc(urlOk(x.u))}" target="_blank" rel="noopener" data-id="${esc(x.id)}">
+      <span class="peso">${"●".repeat(Math.max(1, Math.min(3, x.peso)))}</span>
+      <div><div class="tt">${esc(x.titolo)}</div><div class="pp">${esc(x.perche)}</div>
+      <div class="mm"><span class="fonte">${esc(x.f)}</span><span>${fa(x.ts)}</span>${x.tk.map(k => `<span class="tk${wt.has(k) ? " mio" : ""}">${esc(k)}</span>`).join("")}</div></div></a>`).join("") +
+    (conTutti && n < lista.length ? `<button class="altri" data-vai="notizie/segnali">Tutti i ${lista.length} segnali →</button>` : "") + `</div>`;
+}
+function settoriCardHtml(lista) {
+  const s = st.seg, wt = watchTk();
   const quando = `sintesi delle ${fmtOra.format(Date.parse(s.agg))}${s.prossimi ? " · prossima alle " + esc(s.prossimi) : ""}`;
-  box.innerHTML = lista.map(x => `<article class="set-card" id="settore-${x.i}">
+  return lista.map(x => `<article class="set-card" id="settore-${x.i}">
     <div class="meta"><h3>${esc(x.settore)}</h3><span>· ${quando}</span></div>
-    ${x.aziende.length ? `<div class="riga">${x.aziende.map(k => `<button class="tk" data-vai-tk="${esc(k)}" title="Mostra le notizie su ${esc(k)}">${esc(k)}</button>`).join("")}</div>` : ""}
+    ${x.aziende.length ? `<div class="riga">${x.aziende.map(k => `<button class="tk${wt.has(k) ? " mio" : ""}" data-vai-tk="${esc(k)}" title="Notizie su ${esc(k)}">${esc(k)}</button>`).join("")}</div>` : ""}
     <div class="sint">${esc(x.sintesi)}</div>
     <div class="fonti">${x.fonti.map(f => `<a href="${esc(urlOk(f.u))}" target="_blank" rel="noopener">${esc(f.t)} <span>· ${esc(f.f)}</span></a>`).join("")}</div>
   </article>`).join("");
 }
 
-function disegnaSegnali() {
-  disegnaSettori();
-  const box = $("segnali");
-  const s = st.seg;
-  if (!(st.cat === "tutto" || st.cat === "segnali")) { box.innerHTML = ""; return; }
-  if (!s || !s.segnali?.length) {
-    box.innerHTML = st.cat === "segnali" ? `<div class="vuoto">Nessun segnale ancora.<br>I segnali di Claude compaiono quando nel repository c'è il secret CLAUDE_CODE_OAUTH_TOKEN o ANTHROPIC_API_KEY.</div>` : "";
-    return;
-  }
-  const lista = s.segnali.filter(x => !st.tk || x.tk.includes(st.tk));
-  const n = st.cat === "segnali" ? lista.length : Math.min(5, lista.length);
-  const eta = Math.round((Date.now() - Date.parse(s.agg)) / 60000);
-  box.innerHTML = `<div class="segnali"><div class="seg-h"><b>★ Segnali</b><span>scelti da Claude · ${eta < 1 ? "ora" : eta + " min fa"}${s.prossimi ? " · prossimi alle " + esc(s.prossimi) : ""}</span></div>` +
-    lista.slice(0, n).map(x => `<a class="seg" href="${esc(urlOk(x.u))}" target="_blank" rel="noopener" data-id="${esc(x.id)}">
-      <span class="peso">${"●".repeat(Math.max(1, Math.min(3, x.peso)))}</span>
-      <div><div class="tt">${esc(x.titolo)}</div><div class="pp">${esc(x.perche)}</div>
-      <div class="mm"><span class="fonte">${esc(x.f)}</span><span>${fa(x.ts)}</span>${x.tk.map(k => `<span class="tk">${esc(k)}</span>`).join("")}</div></div></a>`).join("") +
-    (n < lista.length ? `<button class="altri" data-cat="segnali">Tutti i ${lista.length} segnali →</button>` : "") + `</div>`;
-}
-
-// Sigla della testata per le voci senza immagine (es. Google News): "Financial Times" -> "FT".
-function sigla(f) {
+// --- Schede delle notizie ---
+function sigla(f) {  // "Financial Times" -> "FT", per le notizie senza immagine
   const p = String(f || "?").replace(/^the\s+/i, "").split(/[\s.\-]+/).filter(Boolean);
   return (p.length > 1 ? p.slice(0, 2).map(x => x[0]).join("") : (p[0] || "?").slice(0, 2)).toUpperCase();
 }
 function anteprima(v) {
   const s = `<div class="anteprima sigla" aria-hidden="true">${esc(sigla(v.f))}</div>`;
   if (!v.img || !/^https:\/\//i.test(v.img)) return s;
-  // Se l'immagine non carica, al suo posto compare la sigla.
   return `<div class="anteprima" aria-hidden="true"><img src="${esc(v.img)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"
     onerror="this.parentNode.classList.add('sigla');this.parentNode.textContent=this.dataset.s" data-s="${esc(sigla(v.f))}"></div>`;
 }
-
 function htmlVoce(v) {
-  const col = COL[v.c] || "var(--line)";
-  const nuova = v.ts > st.visita && st.visita > 0;
+  const col = COL[v.c] || "var(--line)", id = esc(v.id), wt = watchTk();
+  const nuova = st.visita > 0 && v.ts > st.visita;
   const alt = v.alt?.length ? `<span class="alt">anche ${v.alt.map(a => `<a href="${esc(urlOk(a[1]))}" target="_blank" rel="noopener">${esc(a[0])}</a>`).join(", ")}</span>` : "";
-  return `<article class="voce con-img${st.lette.has(v.id) ? " letta" : ""}" style="--cc:${col}" data-id="${esc(v.id)}">
+  return `<article class="voce${st.lette.has(v.id) ? " letta" : ""}" style="--cc:${col}" data-id="${id}">
     <div class="corpo">
     <div class="meta">${nuova ? '<span class="nuovo" title="nuova dall\'ultima visita"></span>' : ""}<span class="cat">${esc(NOME[v.c] || v.c)}</span>
       <span class="fonte${v.p ? " pri" : ""}">${esc(v.f)}</span><span>· ${fa(v.ts)}</span></div>
     <div class="tit"><a class="tl" href="${esc(urlOk(v.u))}" target="_blank" rel="noopener">${esc(v.t)}</a></div>
     ${v.s ? `<div class="snip">${esc(v.s)}</div>` : ""}
-    ${(v.k.length || alt) ? `<div class="riga">${v.k.map(k => `<span class="tk">${esc(k)}</span>`).join("")}${alt}</div>` : ""}
+    <div class="riga">${v.k.map(k => `<button class="tk${wt.has(k) ? " mio" : ""}" data-vai-tk="${esc(k)}">${esc(k)}</button>`).join("")}${alt}
+      <span class="azioni"><button class="ic${salvato(v.id) ? " on" : ""}" data-salva="${id}" aria-label="Salva per dopo">${IC.segnalibro}</button><button class="ic" data-menu="${id}" aria-label="Altre azioni">${IC.altro}</button></span></div>
     </div>
     ${anteprima(v)}
   </article>`;
 }
 
+// --- Notizie ---
+function nFiltri() { return (st.ore !== 24) + st.pri + st.mia + !!st.tk; }
+function applicaFiltri() {
+  const lim = ora() - st.ore * 3600, q = st.q.trim().toLowerCase(), wt = watchTk();
+  const base = visibili().filter(v => v.ts >= lim && (!st.pri || v.p) && (!st.mia || v.k.some(k => wt.has(k))) &&
+    (!q || (v.t + " " + v.s + " " + v.f + " " + v.k.join(" ")).toLowerCase().includes(q)));
+  const conta = { tutto: base.length };
+  for (const v of base) conta[v.c] = (conta[v.c] || 0) + 1;
+  const tkc = {};
+  for (const v of base) if (st.cat === "tutto" || v.c === st.cat) for (const k of v.k) tkc[k] = (tkc[k] || 0) + 1;
+  st.tkc = tkc;
+  st.filtrate = base.filter(v => (st.cat === "tutto" || v.c === st.cat) && (!st.tk || v.k.includes(st.tk)));
+  return conta;
+}
 let ultimoGruppo = "";
 function altre() {
   const pezzo = st.filtrate.slice(st.mostrati, st.mostrati + PASSO);
@@ -481,64 +826,365 @@ function altre() {
   st.mostrati += pezzo.length;
   $("piede").textContent = st.filtrate.length && st.mostrati >= st.filtrate.length ? `Fine · ${st.filtrate.length} notizie` : "";
 }
+function renderNotizie() {
+  const seg = (st.seg?.segnali || []).filter(x => !st.nasc.fonti.includes(x.f)), set = settoriAttivi();
+  $("segm-notizie").innerHTML = [["feed", "Notizie", ""], ["segnali", "★ Segnali", seg.length], ["settori", "Settori", set.length]].map(([m, l, n]) =>
+    `<button class="${st.modo === m ? "on" : ""}" data-modo="${m}">${l}${n !== "" ? ` <span class="n">${n}</span>` : ""}</button>`).join("");
+  $("barra-feed").hidden = st.modo !== "feed";
+  $("n-segnali").innerHTML = ""; $("n-settori").innerHTML = ""; $("lista").innerHTML = ""; $("piede").textContent = "";
+  st.mostrati = 0; st.filtrate = []; ultimoGruppo = "";
+  if (!st.feed) { $("lista").innerHTML = `<div class="vuoto">Caricamento…</div>`; return; }
 
-function tutto() {
-  if (!st.feed) return;
-  stato();
-  $("errori").innerHTML = "";
-  const { conta, tkc } = applicaFiltri();
-  disegnaChips(conta, tkc);
-  disegnaMercati();
-  disegnaSegnali();
-  $("lista").innerHTML = ""; st.mostrati = 0; ultimoGruppo = "";
-  if (!st.filtrate.length && st.cat !== "segnali" && st.cat !== "settori") $("lista").innerHTML = `<div class="vuoto">Nessuna notizia con questi filtri.</div>`;
+  if (st.modo === "segnali") {
+    $("n-segnali").innerHTML = seg.length ? segnaliHtml(seg, seg.length, false)
+      : `<div class="vuoto"><b>Nessun segnale ancora</b>I segnali di Claude compaiono quando nel repository c'è il secret CLAUDE_CODE_OAUTH_TOKEN o ANTHROPIC_API_KEY.</div>`;
+    return;
+  }
+  if (st.modo === "settori") {
+    $("n-settori").innerHTML = set.length ? settoriCardHtml(set) : `<div class="vuoto"><b>Nessuna sintesi di settore</b>Le sintesi arrivano insieme ai segnali di Claude.</div>`;
+    return;
+  }
+  const conta = applicaFiltri();
+  $("cats").innerHTML = CATS.filter(([id]) => !st.nasc.cat.includes(id)).map(([id, nome, col]) =>
+    `<button class="chip${st.cat === id ? " on" : ""}" style="--chip:${col}" data-cat="${id}">${nome}<span class="n">${conta[id] || 0}</span></button>`).join("");
+  const nf = nFiltri();
+  $("filtri-btn").innerHTML = `${IC.filtri}Filtri${nf ? `<b>${nf}</b>` : ""}`;
+  $("filtri-btn").classList.toggle("on", nf > 0);
+  const att = [];
+  if (st.mia) att.push(`<button class="chip" data-mia="1">★ My Radar AI</button>`);
+  if (st.tk) att.push(`<button class="chip" data-tk="${esc(st.tk)}">${esc(st.tk)}</button>`);
+  if (st.pri) att.push(`<button class="chip" data-pri="1">Solo fonti primarie</button>`);
+  if (st.ore !== 24) att.push(`<button class="chip" data-ore="24">${PERIODI.find(p => p[0] === st.ore)?.[1] || st.ore + " ore"}</button>`);
+  if (st.tk && mercato(st.tk)) att.unshift(`<button class="chip vai" data-grafico="${esc(st.tk)}">Grafico ${esc(st.tk)}</button>`);
+  $("attivi").innerHTML = att.join("");
+  $("attivi").hidden = !att.length;
+
+  if (!st.filtrate.length) {
+    $("lista").innerHTML = `<div class="vuoto"><b>Nessuna notizia con questi filtri</b>${nf ? `<button class="lnk" data-azione="azzera">Azzera i filtri</button>` : ""}</div>`;
+    return;
+  }
+  const nonLette = st.filtrate.filter(v => !st.lette.has(v.id)).length;
+  $("lista").innerHTML = `<div class="barra-lette"><span id="n-lette">${nonLette ? nonLette + " non lette su " + st.filtrate.length : "Tutte lette · " + st.filtrate.length + " notizie"}</span>${nonLette ? `<button data-azione="tutte-lette">Segna tutte come lette</button>` : ""}</div>`;
   altre();
 }
 
-// Eventi
+// --- Foglio dal basso: filtri e menu della notizia ---
+let foglioAperto = null;
+function apriFoglio(tipo, html) {
+  foglioAperto = tipo;
+  $("foglio-c").innerHTML = html;
+  $("velo").classList.add("on"); $("foglio").classList.add("on");
+}
+function chiudiFoglio() {
+  if (!foglioAperto) return;
+  foglioAperto = null;
+  $("velo").classList.remove("on"); $("foglio").classList.remove("on");
+}
+function filtriHtml() {
+  const tks = Object.entries(st.tkc).sort((a, b) => b[1] - a[1]);
+  if (st.tk && !st.tkc[st.tk]) tks.unshift([st.tk, 0]);
+  const wt = watchTk();
+  return `<div class="f-h">Filtri</div>
+    <div class="f-sez">Periodo</div>
+    <div class="segm">${PERIODI.map(([o, l]) => `<button class="${st.ore === o ? "on" : ""}" data-ore="${o}">${l}</button>`).join("")}</div>
+    <div class="f-sez">Mostra</div>
+    <button class="interr" data-mia="1"><span>★ Solo My Radar AI<small>${wt.size ? [...wt].join(", ") : "nessun titolo scelto: aggiungili da Mercati"}</small></span><span class="sw${st.mia ? " on" : ""}"></span></button>
+    <button class="interr" data-pri="1"><span>Solo fonti primarie<small>blog ufficiali e testate principali</small></span><span class="sw${st.pri ? " on" : ""}"></span></button>
+    <div class="f-sez">Ticker</div>
+    <div class="chips tk" style="flex-wrap:wrap">${tks.length ? tks.map(([k, n]) =>
+      `<button class="chip${st.tk === k ? " on" : ""}" data-tk="${esc(k)}">${wt.has(k) ? "★ " : ""}${esc(k)}<span class="n">${n}</span></button>`).join("") : `<span class="nota">Nessun ticker in questa selezione.</span>`}</div>
+    <div class="f-azioni"><button class="btn" data-azione="azzera">Azzera</button><button class="btn pri" data-azione="chiudi">Mostra ${st.filtrate.length} notizie</button></div>`;
+}
+function aggiornaFiltri() { renderNotizie(); if (foglioAperto === "filtri") $("foglio-c").innerHTML = filtriHtml(); window.scrollTo(0, 0); }
+function apriMenu(id) {
+  const v = trova(id); if (!v) return;
+  const wt = watchTk();
+  apriFoglio("menu", `<div class="f-tit">${esc(v.t)}</div><div class="menu-v">
+    <a href="${esc(urlOk(v.u))}" target="_blank" rel="noopener" data-id="${esc(v.id)}">${IC.apri}Apri l'articolo · ${esc(v.f)}</a>
+    <button data-salva="${esc(v.id)}">${IC.segnalibro}${salvato(v.id) ? "Togli dai salvati" : "Salva per dopo"}</button>
+    <button data-azione="condividi" data-arg="${esc(v.id)}">${IC.condividi}Condividi</button>
+    ${v.k.map(k => (mercato(k) ? `<button data-grafico="${esc(k)}">${IC.grafico}Grafico ${esc(k)}</button>` : "") +
+      `<button data-stella="${esc(k)}">${IC.stella}${wt.has(k) || inWatch(k) ? `Togli ${esc(k)} da My Radar AI` : `Aggiungi ${esc(k)} a My Radar AI`}</button>`).join("")}
+    <button data-azione="nascondi-fonte" data-arg="${esc(v.f)}">${IC.occhio}Nascondi le notizie di ${esc(v.f)}</button>
+    ${NOME[v.c] ? `<button data-azione="nascondi-cat" data-arg="${esc(v.c)}">${IC.occhio}Nascondi la categoria ${esc(NOME[v.c])}</button>` : ""}
+  </div>`);
+}
+let toastT;
+function toast(msg, annulla) {
+  const t = $("toast");
+  t.innerHTML = `<span>${esc(msg)}</span>${annulla ? '<button id="toast-a">Annulla</button>' : ""}`;
+  if (annulla) $("toast-a").onclick = () => { annulla(); t.classList.remove("on"); };
+  t.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("on"), 4000);
+}
+async function condividi(id) {
+  const v = trova(id); if (!v) return;
+  try {
+    if (navigator.share) await navigator.share({ title: v.t, url: v.u });
+    else { await navigator.clipboard.writeText(v.u); toast("Link copiato"); }
+  } catch {}
+}
+
+// --- Mercati ---
+function renderMercati() {
+  $("m-n").textContent = st.watch.length ? `${st.watch.length} titoli` : "";
+  const mie = $("m-mie");
+  if (st.watch.length) riempiTessere(mie, st.watch, true);
+  else { mie.dataset.firma = ""; mie.innerHTML = `<div class="nota" style="grid-column:1/-1">Nessun titolo. Tocca la stella su una tessera qui sotto, o aggiungi un ticker.</div>`; }
+  riempiTessere($("m-indici"), INDICI.filter(k => !inWatch(k)), true);
+  riempiTessere($("m-titoli"), MERCATI.map(m => m[0]).filter(k => !INDICI.includes(k) && !inWatch(k)), true);
+  // Altri ticker: con grafico disponibile, piu' quelli citati nel feed delle ultime 72 ore.
+  const conta = {};
+  for (const v of visibili()) if (v.ts > ora() - 259200) for (const k of v.k) conta[k] = (conta[k] || 0) + 1;
+  const altri = [...new Set([...Object.keys(ALTRI_SIMBOLI), ...Object.keys(conta)])]
+    .filter(k => !inWatch(k) && !MERCATI.some(m => m[0] === k)).sort((a, b) => (conta[b] || 0) - (conta[a] || 0) || a.localeCompare(b));
+  $("m-altri").innerHTML = altri.length ? altri.map(k => `<div class="riga-t">${stellaHtml(k)}
+      <div class="nm"><b>${esc(k)}</b><small>${conta[k] || 0} notizie in 3 giorni</small></div>
+      <button class="lnk" data-vai-tk="${esc(k)}">Notizie</button>${mercato(k) ? `<button class="lnk" data-grafico="${esc(k)}">Grafico</button>` : ""}</div>`).join("")
+    : `<div class="nota" style="padding:10px 0">Nessun altro ticker.</div>`;
+}
+function aggiungiSimbolo() {
+  const val = $("m-nuovo").value.trim().toUpperCase().replace(/\s+/g, "");
+  if (!/^([A-Z0-9_]{1,12}:)?[A-Z0-9._-]{1,12}$/.test(val)) { toast("Ticker non valido: es. PLTR o NYSE:ORCL"); return; }
+  const k = val.includes(":") ? val.split(":")[1] : val;
+  if (val.includes(":") || !mercato(k)) { st.simboli[k] = val; mem.set("simboli", st.simboli); }
+  if (!inWatch(k)) { st.watch = [...st.watch, k]; mem.set("watch", st.watch); }
+  $("m-nuovo").value = "";
+  toast(`${k} aggiunto a My Radar AI`);
+  render();
+}
+
+// --- Salvati ---
+function renderSalvati() {
+  const l = st.salvati;
+  $("salvati-c").innerHTML = `<h1 class="v-tit">Salvati</h1>` + (l.length
+    ? `<p class="nota">${l.length} notizie salvate su questo dispositivo. Restano anche quando escono dal feed.</p>` + l.map(htmlVoce).join("") +
+      `<button class="cta" data-azione="svuota-salvati" style="color:var(--c-social)">Svuota i salvati</button>`
+    : `<div class="vuoto"><b>Niente di salvato</b>Tocca il segnalibro su una notizia per leggerla dopo.</div>`);
+}
+
+// --- Impostazioni ---
+function renderImpostazioni() {
+  const c = st.cfg;
+  const seg = (key, opz) => `<div class="segm">${opz.map(([v, l]) => `<button class="${String(c[key]) === String(v) ? "on" : ""}" data-cfg="${key}" data-val="${v}">${l}</button>`).join("")}</div>`;
+  const tog = (key, l, sub) => `<button class="interr" data-cfg="${key}" data-val="${!c[key]}"><span>${l}${sub ? `<small>${sub}</small>` : ""}</span><span class="sw${c[key] ? " on" : ""}"></span></button>`;
+  const prova = st.feed?.voci.find(v => v.img && v.s) || st.feed?.voci[0];
+  const nasc = [...st.nasc.cat.map(x => ["cat", x, NOME[x] || x, "categoria"]), ...st.nasc.fonti.map(x => ["fonti", x, x, "fonte"])];
+  $("imp-c").innerHTML = `<h1 class="v-tit">Impostazioni</h1>
+  <p class="nota">Tutto resta su questo dispositivo: niente account, nessun dato inviato. Su un altro telefono usa Esporta e Importa.</p>
+  <div class="imp"><h2>Aspetto</h2>
+    <div class="campo"><div class="lab">Tema</div>${seg("tema", [["scuro", "Scuro"], ["nero", "Nero OLED"], ["chiaro", "Chiaro"], ["sistema", "Auto"]])}</div>
+    <div class="campo"><div class="lab">Colore principale</div><div class="colori">${ACCENTI.map(([v, l]) =>
+      `<button class="colore${c.acc === v ? " on" : ""}" style="--c:${v}" data-cfg="acc" data-val="${v}" aria-label="${l}" title="${l}"></button>`).join("")}</div></div>
+    <div class="campo"><div class="lab">Carattere</div>${seg("font", [["sans", "Sistema"], ["serif", "Serif"], ["legg", "Alta leggibilità"]])}</div>
+    <div class="campo"><div class="lab">Dimensione del testo <span id="scala-v">${c.scala}%</span></div>
+      <input type="range" id="cfg-scala" min="85" max="130" step="5" value="${c.scala}" aria-label="Dimensione del testo"></div>
+    <div class="campo"><div class="lab">Densità delle schede</div>${seg("densita", [["comoda", "Comoda"], ["compatta", "Compatta"]])}</div>
+    ${tog("img", "Immagini nelle notizie", "copertine e sigle delle testate")}
+    ${tog("snip", "Estratto sotto il titolo")}
+    ${prova ? `<div class="campo"><div class="lab">Anteprima</div><div class="prova">${htmlVoce(prova)}</div></div>` : ""}
+  </div>
+  <div class="imp"><h2>Contenuti</h2>
+    <div class="campo"><div class="lab">All'apertura mostra</div>${seg("apertura", [["oggi", "Oggi"], ["notizie", "Notizie"]])}</div>
+    <div class="campo"><div class="lab">Segnali in Oggi</div>${seg("nSeg", [[3, "3"], [5, "5"], [10, "10"], [15, "Tutti"]])}</div>
+  </div>
+  <div class="imp"><h2>My Radar AI</h2>
+    <div class="campo">${st.watch.length ? st.watch.map((k, i) => `<div class="elenco-n"><div class="nm"><b>${esc(k)}</b><small>${esc(mercato(k)?.nome !== k ? mercato(k)?.nome || "solo notizie" : mercato(k)?.sym || "")}</small></div>
+      <button class="mini" data-azione="watch-su" data-arg="${i}" aria-label="Sposta su" ${i ? "" : "disabled"}>${IC.su}</button>
+      <button class="mini" data-azione="watch-giu" data-arg="${i}" aria-label="Sposta giù" ${i < st.watch.length - 1 ? "" : "disabled"}>${IC.giu}</button>
+      <button class="mini" data-stella="${esc(k)}">Togli</button></div>`).join("") : `<div class="nota" style="margin:0">Nessun titolo.</div>`}
+      <div class="bottoni"><button class="btn" data-vai="mercati">Aggiungi da Mercati</button><button class="btn" data-azione="watch-default">Elenco iniziale</button></div></div>
+  </div>
+  <div class="imp"><h2>Fonti e categorie nascoste</h2>
+    <div class="campo">${nasc.length ? nasc.map(([t, v, l, tipo]) => `<div class="elenco-n"><div class="nm">${esc(l)}<small>${tipo}</small></div><button class="mini" data-azione="mostra" data-tipo="${t}" data-arg="${esc(v)}">Mostra</button></div>`).join("")
+      : `<div class="nota" style="margin:0">Nessuna. Dal menu ⋯ di una notizia puoi nascondere la sua fonte o la sua categoria.</div>`}</div>
+  </div>
+  <div class="imp"><h2>Dati sul dispositivo</h2>
+    <div class="campo" style="font-size:13.5px;color:var(--tx2)">${st.salvati.length} salvati · ${st.lette.size} notizie lette · ${st.watch.length} titoli in My Radar AI</div>
+    <div class="bottoni"><button class="btn" data-azione="esporta">Esporta</button><button class="btn" data-azione="importa">Importa</button></div>
+    <div class="bottoni" style="padding-top:0"><button class="btn" data-azione="azzera-lette">Azzera notizie lette</button><button class="btn peric" data-azione="ripristina">Ripristina impostazioni</button></div>
+  </div>
+  <div class="imp"><h2>Informazioni</h2>
+    <div class="campo" style="font-size:13.5px;color:var(--tx2)">${st.feed ? `Feed aggiornato alle ${fmtOra.format(Date.parse(st.feed.agg))} · ${st.feed.voci.length} notizie da ${st.feed.fonti_ok}/${st.feed.fonti_tot} fonti.<br>` : ""}
+      Segnali e sintesi scelti da Claude; quotazioni e grafici di TradingView. <a class="lnk" href="https://github.com/AleAI2026/radar-ai-feed" target="_blank" rel="noopener">Codice su GitHub</a></div>
+  </div>`;
+}
+function esporta() {
+  const dati = {};
+  for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith("radar:")) dati[k] = localStorage.getItem(k); }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(dati, null, 1)], { type: "application/json" }));
+  a.download = "radar-ai-impostazioni.json"; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+$("importa").addEventListener("change", async e => {
+  const f = e.target.files[0]; e.target.value = "";
+  if (!f) return;
+  try {
+    const dati = JSON.parse(await f.text());
+    const chiavi = Object.keys(dati).filter(k => k.startsWith("radar:") && typeof dati[k] === "string");
+    if (!chiavi.length) throw new Error();
+    for (const k of chiavi) localStorage.setItem(k, dati[k]);
+    location.reload();
+  } catch { toast("File non valido: usa un file esportato da Radar AI"); }
+});
+
+// --- Pagina del grafico ---
+let graficoAperto = null;
+function apriGrafico(k) {
+  const m = mercato(k);
+  if (!m) { location.replace("#" + (st.vista || st.cfg.apertura)); return; }
+  $("grafico").classList.add("on"); document.body.classList.add("grafico-aperto");
+  $("g-titolo").textContent = m.nome;
+  $("g-sotto").textContent = m.sym;
+  $("g-stella").outerHTML = stellaHtml(k).replace('class="stella', 'id="g-stella" class="stella');
+  const firma = m.sym + temaTV();
+  if (graficoAperto !== firma) {
+    graficoAperto = firma;
+    const bg = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim();
+    widgetTV($("g-chart"), "advanced-chart", { autosize: true, symbol: m.sym, interval: "D", timezone: "Europe/Rome",
+      theme: temaTV(), style: "1", locale: "it", backgroundColor: bg, allow_symbol_change: false,
+      hide_side_toolbar: false, withdateranges: true, calendar: false, support_host: "https://www.tradingview.com",
+      studies: ["MASimple@tv-basicstudies", "RSI@tv-basicstudies", "MACD@tv-basicstudies"] });
+  }
+  const voci = visibili().filter(v => m.tk.length ? v.k.some(x => m.tk.includes(x)) : v.p && v.c !== "social").slice(0, 30);
+  $("g-notizie-h").textContent = m.tk.length ? `Notizie su ${m.tk.length > 1 ? "semiconduttori" : m.tk[0]}` : "Ultime notizie";
+  $("g-notizie").innerHTML = voci.length ? voci.map(htmlVoce).join("") : `<div class="vuoto">Nessuna notizia recente nel Radar.</div>`;
+  $("grafico").scrollTop = 0;
+}
+function chiudiGrafico() { $("grafico").classList.remove("on"); document.body.classList.remove("grafico-aperto"); }
+$("indietro").addEventListener("click", () => { if (history.length > 1) history.back(); else location.replace("#" + (st.vista || st.cfg.apertura)); });
+
+// --- Eventi ---
+function salvaFiltri() { mem.set("cat", st.cat); mem.set("tk", st.tk); mem.set("pri", st.pri); mem.set("mia", st.mia); mem.set("ore", st.ore); }
+function leggiValore(v) { return v === "true" ? true : v === "false" ? false : /^\d+$/.test(v) ? +v : v; }
 document.addEventListener("click", ev => {
-  const g = ev.target.closest("[data-grafico]");
-  if (g) { location.hash = "grafico/" + g.dataset.grafico; return; }
-  const vt = ev.target.closest("[data-vai-tk]");  // ticker di un settore: filtra il feed
-  if (vt) { st.cat = "tutto"; st.tk = vt.dataset.vaiTk; mem.set("cat", st.cat); mem.set("tk", st.tk); tutto(); window.scrollTo({ top: 0 }); return; }
-  const c = ev.target.closest("[data-cat]");
-  if (c) {
-    st.cat = c.dataset.cat; st.tk = null; mem.set("cat", st.cat); mem.set("tk", null); tutto();
-    const card = c.dataset.settore !== undefined && $("settore-" + c.dataset.settore);
-    if (card) card.scrollIntoView({ block: "start" }); else window.scrollTo({ top: 0 });
+  const nelMenu = ev.target.closest(".menu-v");
+  const el = ev.target.closest("[data-vai],[data-settore],[data-modo],[data-grafico],[data-vai-tk],[data-cat],[data-tk],[data-ore],[data-pri],[data-mia],[data-salva],[data-menu],[data-stella],[data-azione],[data-cfg]");
+  // Lettura: un tocco sul link di una notizia o di un segnale la segna come letta.
+  const voce = ev.target.closest("[data-id]");
+  if (voce && ev.target.closest("a") && !ev.target.closest(".alt a")) {
+    st.lette.add(voce.dataset.id); salvaLette();
+    document.querySelectorAll(`[data-id="${CSS.escape(voce.dataset.id)}"]`).forEach(x => x.classList.add("letta"));
+    badges();
+  }
+  if (nelMenu) chiudiFoglio();
+  if (!el) return;
+  const d = el.dataset;
+  if (d.vai) { vai(d.vai === "notizie" ? "notizie/" + st.modo : d.vai); return; }
+  if (d.settore !== undefined) { st.vaiA = "settore-" + d.settore; vai("notizie/settori"); return; }
+  if (d.modo) { vai("notizie/" + d.modo); return; }
+  if (d.grafico) { chiudiFoglio(); vai("grafico/" + d.grafico); return; }
+  if (d.vaiTk) {
+    st.cat = "tutto"; st.tk = d.vaiTk; st.q = ""; $("q").value = ""; salvaFiltri(); chiudiFoglio();
+    if (location.hash.startsWith("#grafico")) history.back();
+    st.scroll.notiziefeed = 0;
+    if (st.vista === "notizie" && st.modo === "feed") { renderNotizie(); window.scrollTo(0, 0); } else vai("notizie/feed");
     return;
   }
-  const t = ev.target.closest("[data-tk]");
-  if (t) { st.tk = st.tk === t.dataset.tk ? null : t.dataset.tk; mem.set("tk", st.tk); tutto(); return; }
-  if (ev.target.closest("[data-pri]")) { st.pri = !st.pri; mem.set("pri", st.pri); tutto(); return; }
-  const a = ev.target.closest("[data-id]");
-  if (a && ev.target.closest("a") && !ev.target.closest(".alt a")) {
-    st.lette.add(a.dataset.id); a.classList.add("letta");
-    mem.set("lette", [...st.lette].slice(-1500));
+  if (d.cat) { st.cat = d.cat; st.tk = null; salvaFiltri(); renderNotizie(); window.scrollTo(0, 0); return; }
+  if (d.tk) { st.tk = st.tk === d.tk ? null : d.tk; salvaFiltri(); aggiornaFiltri(); return; }
+  if (d.ore) { st.ore = +d.ore; salvaFiltri(); aggiornaFiltri(); return; }
+  if (d.pri) { st.pri = !st.pri; salvaFiltri(); aggiornaFiltri(); return; }
+  if (d.mia) { st.mia = !st.mia; salvaFiltri(); aggiornaFiltri(); return; }
+  if (d.salva) { toggleSalva(d.salva); return; }
+  if (d.menu) { apriMenu(d.menu); return; }
+  if (d.stella) {
+    toggleWatch(d.stella);
+    if ($("grafico").classList.contains("on")) $("g-stella").classList.toggle("on", inWatch(d.stella));
+    return;
+  }
+  if (d.cfg) {
+    st.cfg[d.cfg] = leggiValore(d.val); salvaCfg(); applicaCfg();
+    if (["tema"].includes(d.cfg)) graficoAperto = null;
+    renderImpostazioni();
+    return;
+  }
+  const arg = d.arg;
+  switch (d.azione) {
+    case "filtri": applicaFiltri(); apriFoglio("filtri", filtriHtml()); break;
+    case "chiudi": chiudiFoglio(); break;
+    case "azzera": st.tk = null; st.pri = false; st.mia = false; st.ore = 24; salvaFiltri(); aggiornaFiltri(); break;
+    case "solo-mia": st.mia = true; st.cat = "tutto"; st.tk = null; salvaFiltri(); st.scroll.notiziefeed = 0; vai("notizie/feed"); break;
+    case "tutte-lette":
+      for (const v of st.filtrate) st.lette.add(v.id);
+      salvaLette();
+      document.querySelectorAll("#lista .voce").forEach(x => x.classList.add("letta"));
+      $("n-lette").textContent = "Tutte lette · " + st.filtrate.length + " notizie"; el.remove(); badges();
+      break;
+    case "condividi": condividi(arg); break;
+    case "nascondi-fonte": nascondi("fonti", arg); break;
+    case "nascondi-cat": nascondi("cat", arg); break;
+    case "mostra": mostra(d.tipo, arg); break;
+    case "aggiungi-simbolo": aggiungiSimbolo(); break;
+    case "watch-su": case "watch-giu": {
+      const i = +arg, j = d.azione === "watch-su" ? i - 1 : i + 1;
+      if (j < 0 || j >= st.watch.length) break;
+      [st.watch[i], st.watch[j]] = [st.watch[j], st.watch[i]]; mem.set("watch", st.watch); render(); break;
+    }
+    case "watch-default": st.watch = [...DEF_WATCH]; mem.set("watch", st.watch); toast("Elenco iniziale ripristinato"); render(); break;
+    case "svuota-salvati": {
+      const prima = st.salvati; st.salvati = []; mem.set("salvati", st.salvati);
+      toast("Salvati svuotati", () => { st.salvati = prima; mem.set("salvati", prima); render(); }); render(); break;
+    }
+    case "esporta": esporta(); break;
+    case "importa": $("importa").click(); break;
+    case "azzera-lette": {
+      const prima = st.lette; st.lette = new Set(); salvaLette();
+      toast("Notizie lette azzerate", () => { st.lette = prima; salvaLette(); render(); }); render(); break;
+    }
+    case "ripristina": {
+      const prima = { cfg: st.cfg, watch: st.watch, nasc: st.nasc, simboli: st.simboli };
+      st.cfg = { ...DEF_CFG }; st.watch = [...DEF_WATCH]; st.nasc = { fonti: [], cat: [] }; st.simboli = {};
+      for (const k of ["cfg", "watch", "nasc", "simboli"]) mem.del(k);
+      applicaCfg(); graficoAperto = null;
+      toast("Impostazioni ripristinate (salvati e letture restano)", () => {
+        Object.assign(st, prima); for (const k of Object.keys(prima)) mem.set(k, st[k]); applicaCfg(); render();
+      });
+      render(); break;
+    }
   }
 });
-$("q").addEventListener("input", () => { clearTimeout(st._t); st._t = setTimeout(() => { st.q = $("q").value; tutto(); }, 180); });
-$("fin").value = String(st.ore);
-$("fin").addEventListener("change", () => { st.ore = +$("fin").value; mem.set("ore", st.ore); tutto(); });
+document.addEventListener("input", ev => {
+  if (ev.target.id === "cfg-scala") {
+    st.cfg.scala = +ev.target.value; $("scala-v").textContent = st.cfg.scala + "%"; applicaCfg(); salvaCfg();
+  }
+});
+$("velo").addEventListener("click", chiudiFoglio);
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") chiudiFoglio();
+  if (e.key === "Enter" && e.target.id === "m-nuovo") aggiungiSimbolo();
+});
+$("q").addEventListener("input", () => { clearTimeout(st._t); st._t = setTimeout(() => { st.q = $("q").value; renderNotizie(); }, 180); });
 $("ricarica").addEventListener("click", () => { if (st.inAttesa) mostraNuove(); else carica(false); });
 $("nuove").addEventListener("click", mostraNuove);
 function mostraNuove() {
-  if (st.inAttesa) { st.feed = st.inAttesa; st.inAttesa = null; }
-  $("nuove").style.display = "none"; tutto(); window.scrollTo({ top: 0, behavior: "smooth" });
+  if (st.inAttesa) { st.feed = st.inAttesa; st.inAttesa = null; indicizza(); }
+  $("nuove").style.display = "none"; render(); window.scrollTo({ top: 0, behavior: "smooth" });
 }
-new IntersectionObserver(es => { if (es[0].isIntersecting && st.feed && st.mostrati < st.filtrate.length) altre(); }, { rootMargin: "800px" }).observe($("fine"));
+new IntersectionObserver(es => { if (es[0].isIntersecting && st.feed && st.vista === "notizie" && st.mostrati < st.filtrate.length) altre(); }, { rootMargin: "800px" }).observe($("fine"));
+
+// Intestazione: si nasconde scorrendo in giu', ricompare scorrendo in su.
+let ultimoY = 0;
+window.addEventListener("scroll", () => {
+  const y = window.scrollY, h = $("testa");
+  if (y > ultimoY + 8 && y > 120 && !foglioAperto) h.classList.add("su");
+  else if (y < ultimoY - 8 || y < 120) h.classList.remove("su");
+  ultimoY = y;
+}, { passive: true });
 
 // Aggiornamento automatico: ogni 3 minuti e quando si torna sull'app.
 setInterval(() => carica(true), 180000);
 setInterval(stato, 30000);
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") carica(true);
-  else { mem.set("visita", Math.floor(Date.now() / 1000)); }
+  else mem.set("visita", Math.floor(ora()));
 });
-window.addEventListener("pagehide", () => mem.set("visita", Math.floor(Date.now() / 1000)));
+window.addEventListener("pagehide", () => mem.set("visita", Math.floor(ora())));
 
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
-carica(false).then(seguiHash);
+applicaCfg();
+seguiHash();
+carica(false);
 </script>
 </body>
 </html>
