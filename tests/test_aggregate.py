@@ -185,7 +185,8 @@ assert A.segna_pagamento(uniche) == (1, 1) and uniche[0]["ul"] == "https://www.r
 sola = [dict(ft, id="p9")]
 assert A.segna_pagamento(sola) == (1, 0) and "ul" not in sola[0] and sola[0]["pw"] == 1
 # Paywall a contatore (The Verge, Yahoo Finance, Newsweek): niente lucchetto, anche se il feed precedente lo aveva.
-vg = [dict(ft, id="p8", f="The Verge", u="https://www.theverge.com/x", pw=1), dict(ft, id="p7", f="Yahoo Finance", u="https://finance.yahoo.com/x", pw=1)]
+vg = [dict(ft, id="p8", f="The Verge", u="https://www.theverge.com/x", pw=1), dict(ft, id="p7", f="Yahoo Finance", u="https://finance.yahoo.com/x", pw=1),
+      dict(ft, id="p6", f="TradingView", u="https://news.google.com/rss/articles/x", pw=1), dict(ft, id="p5", f="PYMNTS.com", u="https://www.pymnts.com/x", pw=1)]
 assert A.segna_pagamento(vg) == (0, 0) and not any(v.get("pw") for v in vg)
 # Domini esclusi: anche le voci gia' pubblicate vengono tolte.
 esclusi = tuple(json.loads((A.ROOT / "sources.json").read_text())["fonti_scartate"])

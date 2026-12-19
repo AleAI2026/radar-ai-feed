@@ -293,8 +293,8 @@ def a_pagamento(nome: str, url: str) -> bool:
 
 
 # Paywall a contatore o solo sezioni premium: dichiarano "non gratuito" anche articoli che di solito si leggono.
-PAGAMENTO_IGNORA_NOMI = {"the verge", "yahoo finance", "yahoo", "newsweek"}
-PAGAMENTO_IGNORA_DOMINI = ("theverge.com", "finance.yahoo.com", "yahoo.com", "newsweek.com")
+PAGAMENTO_IGNORA_NOMI = {"the verge", "yahoo finance", "yahoo", "newsweek", "tradingview", "pymnts.com", "pymnts"}
+PAGAMENTO_IGNORA_DOMINI = ("theverge.com", "finance.yahoo.com", "yahoo.com", "newsweek.com", "tradingview.com", "pymnts.com")
 
 
 def lucchetto_ignorato(nome: str, url: str) -> bool:
