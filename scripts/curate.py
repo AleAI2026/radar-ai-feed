@@ -220,7 +220,86 @@ def chiedi_claude_code(righe: str) -> str:
     return esito["result"]
 
 
+# --- File compatto per il widget Android (site/widget.json) ---
+# feed.json supera il limite di download del widget: qui solo cio' che il widget mostra.
+SITO = "https://aleai2026.github.io/radar-ai-feed/"
+CAT_NOMI = {"builder": "Builder", "leader": "Leader", "prodotti": "Prodotti", "banche": "Banche", "hedge": "Hedge Fund",
+            "podcast": "Podcast", "testate": "Testate", "social": "Hacker News"}
+CAT_SETTORE = {"banche": "Banche", "hedge": "Hedge Fund"}
+MAX_NOTIZIE_WIDGET = 8
+
+
+def settore_di(tk: list, settori: list, voce: dict | None) -> str | None:
+    """Settore di un segnale: dalle aziende delle sintesi, poi dai ticker del perimetro, poi dalla categoria."""
+    primo = (tk or [""])[0].upper()
+    for x in settori:
+        if primo and primo in [a.upper() for a in x.get("aziende", [])]:
+            return x["settore"]
+    for nome, perimetro in SETTORI:
+        if primo and primo in perimetro.replace("(", " ").replace(")", " ").replace(",", " ").split():
+            return nome
+    return CAT_SETTORE.get((voce or {}).get("c"))
+
+
+def componi_widget(seg: dict | None, feed: dict, adesso: float) -> dict:
+    voci = feed.get("voci", [])
+    per_id = {v["id"]: v for v in voci}
+    giorno = [v for v in voci if v["ts"] >= adesso - 86400]
+    settori = (seg or {}).get("settori", [])
+    segnali = [dict(id=x["id"], t=x["titolo"], perche=x.get("perche", ""), u=x["u"], f=x.get("f", ""), ts=x.get("ts", 0),
+                    tk=x.get("tk", []), peso=x.get("peso", 1), settore=settore_di(x.get("tk", []), settori, per_id.get(x["id"])))
+               for x in (seg or {}).get("segnali", [])][:MAX_SEGNALI]
+    con_sintesi = [dict(nome=x["settore"], frase=prima_frase(x["sintesi"]), sintesi=x["sintesi"], tk=x.get("aziende", []),
+                        fonti=len(x.get("fonti", [])), u=SITO + "#notizie/settori")
+                   for x in settori if x.get("sintesi")]
+    primarie = sorted([v for v in giorno if v.get("p") and v["c"] != "social"], key=lambda v: -v["ts"])[:MAX_NOTIZIE_WIDGET]
+    conta: dict[str, int] = {}
+    for v in giorno:
+        conta[v["c"]] = conta.get(v["c"], 0) + 1
+    return dict(
+        v=1, agg=feed.get("agg"), segnali_agg=(seg or {}).get("agg"), prossimi=(seg or {}).get("prossimi"),
+        app=SITO, app_segnali=SITO + "#notizie/segnali", app_settori=SITO + "#notizie/settori", app_notizie=SITO + "#notizie/feed",
+        segnali=segnali, settori=con_sintesi,
+        notizie=[dict(id=v["id"], t=v["t"], u=v["u"], f=v["f"], ts=v["ts"], c=v["c"], k=v.get("k", [])) for v in primarie],
+        categorie=[dict(c=c, nome=CAT_NOMI.get(c, c), n=n) for c, n in sorted(conta.items(), key=lambda x: -x[1])],
+        totale_24h=len(giorno),
+    )
+
+
+def prima_frase(testo: str) -> str:
+    t = str(testo).strip()
+    for i, ch in enumerate(t):
+        if ch in ".!?" and (i + 1 == len(t) or t[i + 1] == " "):
+            return t[: i + 1]
+    return t
+
+
+def scrivi_widget() -> None:
+    """Scrive site/widget.json da segnali.json (se c'e') e feed.json, a ogni run."""
+    sito = ROOT / "site"
+    try:
+        feed = json.loads((sito / "feed.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        print(f"widget: feed.json non letto ({exc}), salto")
+        return
+    try:
+        seg = json.loads((sito / "segnali.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        seg = None
+    w = componi_widget(seg, feed, time.time())
+    testo = json.dumps(w, ensure_ascii=False, separators=(",", ":"))
+    (sito / "widget.json").write_text(testo, encoding="utf-8")
+    print(f"widget: {len(w['segnali'])} segnali, {len(w['settori'])} settori, {len(w['notizie'])} notizie,"
+          f" {len(testo.encode()) // 1024} KB")
+
+
 def main() -> int:
+    esito = genera()
+    scrivi_widget()
+    return esito
+
+
+def genera() -> int:
     if os.environ.get("CLAUDE_CODE_OAUTH_TOKEN"):
         via, chiave = "claude-code", None
     elif os.environ.get("ANTHROPIC_API_KEY"):

@@ -112,4 +112,25 @@ assert chip["aziende"] == ["MU", "NVDA"] and [f["id"] for f in chip["fonti"]] ==
 assert chip["fonti"][0]["u"].startswith("https://")
 assert all(not s["sintesi"] and not s["fonti"] for s in settori[1:]), settori
 assert C.pulisci_settori("non una lista", PER_ID)[0]["sintesi"] == ""
+# --- File del widget ---
+ADESSO = 1_800_000_000
+feed = {"agg": "2027-01-15T08:00:00Z", "voci": [
+    {"id": "a", "t": "A", "u": "https://e.it/a", "f": "Reuters", "c": "testate", "k": ["MU"], "ts": ADESSO - 100, "p": 1},
+    {"id": "b", "t": "B", "u": "https://e.it/b", "f": "Blog", "c": "banche", "k": ["GS"], "ts": ADESSO - 200, "p": 0},
+    {"id": "c", "t": "C", "u": "https://e.it/c", "f": "HN", "c": "social", "k": [], "ts": ADESSO - 300, "p": 1},
+    {"id": "d", "t": "D", "u": "https://e.it/d", "f": "CNBC", "c": "testate", "k": [], "ts": ADESSO - 90000, "p": 1}]}
+seg = {"agg": "2027-01-15T07:05:00Z", "prossimi": "11:00", "segnali": [
+    {"id": "a", "titolo": "Micron", "perche": "x", "u": "https://e.it/a", "f": "Reuters", "ts": ADESSO - 100, "tk": ["MU"], "peso": 3},
+    {"id": "b", "titolo": "Goldman", "perche": "y", "u": "https://e.it/b", "f": "Blog", "ts": ADESSO - 200, "tk": ["GS"], "peso": 1},
+    {"id": "z", "titolo": "Anthropic", "perche": "z", "u": "https://e.it/z", "f": "CNBC", "ts": ADESSO - 300, "tk": ["ANT"], "peso": 2}],
+    "settori": [{"settore": "Chip e memorie", "sintesi": "Micron batte le stime. Altro.", "aziende": ["MU"], "fonti": [{"id": "a"}]},
+                {"settore": "Banche", "sintesi": "", "aziende": [], "fonti": []}]}
+w = C.componi_widget(seg, feed, ADESSO)
+assert [x["settore"] for x in w["segnali"]] == ["Chip e memorie", "Banche", "Laboratori AI"], w["segnali"]
+assert [x["nome"] for x in w["settori"]] == ["Chip e memorie"] and w["settori"][0]["frase"] == "Micron batte le stime."
+assert [x["id"] for x in w["notizie"]] == ["a"], w["notizie"]  # solo primarie, 24 ore, niente Hacker News
+assert w["totale_24h"] == 3 and {x["c"]: x["n"] for x in w["categorie"]} == {"testate": 1, "banche": 1, "social": 1}, w["categorie"]
+assert w["prossimi"] == "11:00" and w["app_segnali"].endswith("#notizie/segnali")
+vuoto = C.componi_widget(None, feed, ADESSO)
+assert vuoto["segnali"] == [] and vuoto["settori"] == [] and vuoto["totale_24h"] == 3
 print("OK segnali e settori")
