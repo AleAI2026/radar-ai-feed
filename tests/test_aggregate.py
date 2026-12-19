@@ -188,6 +188,14 @@ assert A.segna_pagamento(sola) == (1, 0) and "ul" not in sola[0] and sola[0]["pw
 vg = [dict(ft, id="p8", f="The Verge", u="https://www.theverge.com/x", pw=1), dict(ft, id="p7", f="Yahoo Finance", u="https://finance.yahoo.com/x", pw=1),
       dict(ft, id="p6", f="TradingView", u="https://news.google.com/rss/articles/x", pw=1), dict(ft, id="p5", f="PYMNTS.com", u="https://www.pymnts.com/x", pw=1)]
 assert A.segna_pagamento(vg) == (0, 0) and not any(v.get("pw") for v in vg)
+# Loghi ripetuti e intestazioni attaccate agli estratti.
+logo = "https://s.yimg.com/logo.png"
+yv = [dict(id=f"y{i}", c="testate", img=logo, s="Key TakeawaysAdvanced Micro Devices (AMD) could benefit") for i in range(3)]
+yv += [dict(id="y9", c="testate", img="https://img.es/foto.jpg", s="Testo normale"),
+       dict(id="pd1", c="podcast", img=logo), dict(id="pd2", c="podcast", img=logo)]
+assert A.togli_immagini_ripetute(yv) == 3 and not any(v.get("img") for v in yv[:3])
+assert yv[3]["img"] == "https://img.es/foto.jpg" and yv[4]["img"] == logo and yv[5]["img"] == logo
+assert A.pulisci_estratti(yv) == 3 and yv[0]["s"] == "Advanced Micro Devices (AMD) could benefit" and yv[3]["s"] == "Testo normale"
 # Domini esclusi: anche le voci gia' pubblicate vengono tolte.
 esclusi = tuple(json.loads((A.ROOT / "sources.json").read_text())["fonti_scartate"])
 assert "journalarta.com" in esclusi and "rocknloadmag.com" in esclusi

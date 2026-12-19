@@ -490,6 +490,35 @@ def segna_pagamento(voci: list[dict]) -> tuple[int, int]:
     return chiuse, gratis
 
 
+# Intestazioni che alcune testate (Yahoo Finance) mettono in testa al riassunto, attaccate al testo.
+INTESTAZIONI_ESTRATTO = re.compile(r"^(?:key takeaways|key points|highlights|in this article)\s*:?\s*", re.I)
+
+
+def pulisci_estratti(voci: list[dict]) -> int:
+    n = 0
+    for v in voci:
+        nuovo = INTESTAZIONI_ESTRATTO.sub("", v.get("s") or "")
+        if nuovo != (v.get("s") or ""):
+            v["s"] = nuovo
+            n += 1
+    return n
+
+
+def togli_immagini_ripetute(voci: list[dict], soglia: int = 3) -> int:
+    """La stessa immagine su piu' articoli diversi e' un logo (della testata o del feed), non una copertina:
+    meglio la sigla della testata. I podcast restano, la copertina dello show e' voluta."""
+    conta: dict[str, int] = {}
+    for v in voci:
+        if v.get("img") and v["c"] != "podcast":
+            conta[v["img"]] = conta.get(v["img"], 0) + 1
+    tolte = 0
+    for v in voci:
+        if v.get("img") and v["c"] != "podcast" and conta[v["img"]] >= soglia:
+            del v["img"]
+            tolte += 1
+    return tolte
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--precedente")
@@ -514,6 +543,9 @@ def main() -> int:
           f" {cop['errori']} errori, {cop['secondi']} s")
     for motivo, n in sorted(cop["motivi"].items(), key=lambda x: -x[1])[:5]:
         print(f"  copertine, {n}x {motivo}")
+    loghi = togli_immagini_ripetute(voci)
+    estratti = pulisci_estratti(voci)
+    print(f"immagini ripetute (loghi) tolte: {loghi}; estratti ripuliti: {estratti}")
     chiuse, gratis = segna_pagamento(voci)
     print(f"pagamento: {cop['pagamento']} trovati aprendo gli articoli; {chiuse} voci a pagamento,"
           f" {gratis} con la stessa notizia su una testata gratuita")
