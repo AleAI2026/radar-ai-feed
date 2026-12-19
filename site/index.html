@@ -172,7 +172,7 @@
   .voce[data-sw="salva"]::before { left: 14px; } .voce[data-sw="letta"]::before { right: 14px; }
   .voce.pronto::before { color: var(--acc); }
   .voce[data-sw] { overflow: hidden; }
-  .tira { position: fixed; left: 50%; top: 64px; z-index: 6; transform: translate(-50%, -60px); opacity: 0; pointer-events: none;
+  .tira { position: fixed; left: 50%; top: 64px; z-index: 15; box-shadow: 0 6px 18px rgba(0,0,0,.35); transform: translate(-50%, -60px); opacity: 0; pointer-events: none;
     background: var(--bg3); border: 1px solid var(--line); color: var(--tx2); border-radius: 999px; padding: 7px 14px;
     font-size: calc(12.5px * var(--s)); font-weight: 600; display: flex; gap: 7px; align-items: center; }
   .tira.pronto { color: var(--acc); }
@@ -1013,7 +1013,7 @@ function renderImpostazioni() {
   const prova = st.feed?.voci.find(v => v.img && v.s) || st.feed?.voci[0];
   const nasc = [...st.nasc.cat.map(x => ["cat", x, NOME[x] || x, "categoria"]), ...st.nasc.fonti.map(x => ["fonti", x, x, "fonte"])];
   $("imp-c").innerHTML = `<div class="imp-top"><button class="btn" data-azione="esci-imp" aria-label="Chiudi le impostazioni">← Indietro</button><h1 class="v-tit">Impostazioni</h1></div>
-  <p class="nota">Versione dell'app: <b>v15</b> · feed del ${st.feed?.agg ? new Date(st.feed.agg).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" }) : "–"}</p>
+  <p class="nota">Versione dell'app: <b>v16</b> · feed del ${st.feed?.agg ? new Date(st.feed.agg).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" }) : "–"}</p>
   <p class="nota">Tutto resta su questo dispositivo: niente account, nessun dato inviato. Su un altro telefono usa Esporta e Importa.</p>
   <div class="imp"><h2>Aspetto</h2>
     <div class="campo"><div class="lab">Tema</div>${seg("tema", [["scuro", "Scuro"], ["nero", "Nero OLED"], ["chiaro", "Chiaro"], ["sistema", "Auto"]])}</div>
@@ -1270,7 +1270,11 @@ document.addEventListener("touchmove", ev => {
       const id = tocco.voce.dataset.id;
       tocco.voce.classList.add("swipe");
       tocco.etichette = { salva: salvato(id) ? "Togli dai salvati" : "Salva", letta: st.lette.has(id) ? "Non letta" : "Letta" };
-    } else if (tocco.inCima && tocco.dy > 0 && Math.abs(tocco.dy) > Math.abs(tocco.dx)) tocco.modo = "tira";
+    } else if (tocco.inCima && tocco.dy > 0 && Math.abs(tocco.dy) > Math.abs(tocco.dx)) {
+      tocco.modo = "tira";
+      // L'indicatore compare subito sotto l'intestazione (che in Notizie è alta: ricerca e categorie).
+      $("tira").style.top = Math.max(8, $("testa").getBoundingClientRect().bottom + 8) + "px";
+    }
     else { tocco.modo = "scorri"; return; }
   }
   if (tocco.modo === "swipe") {
@@ -1282,7 +1286,7 @@ document.addEventListener("touchmove", ev => {
   } else if (tocco.modo === "tira") {
     const y = Math.min(tocco.dy * 0.5, 90), el = $("tira");
     el.style.transition = "none";
-    el.style.transform = `translate(-50%, ${y - 60}px)`; el.style.opacity = Math.min(1, y / 40);
+    el.style.transform = `translate(-50%, ${y - 30}px)`; el.style.opacity = Math.min(1, y / 30);
     el.classList.toggle("pronto", tocco.dy >= SOGLIA_TIRA * 2);
     el.querySelector("span").textContent = tocco.dy >= SOGLIA_TIRA * 2 ? "Rilascia per aggiornare" : "Trascina per aggiornare";
   }
