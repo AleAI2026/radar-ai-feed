@@ -2,7 +2,7 @@ name: Aggiorna feed
 
 on:
   schedule:
-    - cron: "*/15 * * * *"   # GitHub puo' ritardare i run di qualche minuto nelle ore di punta
+    - cron: "*/15 * * * *"   # riserva: GitHub lo esegue solo 5-7 volte al giorno; la cadenza vera e' cron-job.org ogni 30 min
   workflow_dispatch:
     inputs:
       forza_segnali:

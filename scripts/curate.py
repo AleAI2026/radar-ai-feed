@@ -190,16 +190,20 @@ def chiedi_api(righe: str, chiave: str) -> str:
     return "".join(b.get("text", "") for b in r.json()["content"])
 
 
+# Versione fissata: un aggiornamento di Claude Code non cambia il comportamento senza una modifica qui.
+CLAUDE_CODE_VERSIONE = os.environ.get("RADAR_CLAUDE_CODE_VERSIONE", "2.1.353")
+
+
 def installa_claude_code() -> None:
     """Installa Claude Code solo quando serve, cioe' quando i segnali vanno generati."""
     if shutil.which("claude"):
         return
     t = time.time()
-    p = subprocess.run(["npm", "install", "-g", "--no-fund", "--no-audit", "@anthropic-ai/claude-code"],
+    p = subprocess.run(["npm", "install", "-g", "--no-fund", "--no-audit", f"@anthropic-ai/claude-code@{CLAUDE_CODE_VERSIONE}"],
                        capture_output=True, text=True, timeout=300)
     if p.returncode != 0 or not shutil.which("claude"):
         raise RuntimeError(f"installazione di Claude Code fallita: {(p.stderr or p.stdout)[-300:]}")
-    print(f"segnali: Claude Code installato in {time.time() - t:.0f} s")
+    print(f"segnali: Claude Code {CLAUDE_CODE_VERSIONE} installato in {time.time() - t:.0f} s")
 
 
 def chiedi_claude_code(righe: str) -> str:
