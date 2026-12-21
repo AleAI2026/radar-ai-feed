@@ -209,3 +209,35 @@ assert A.da_scartare({"u": "https://news.google.com/rss/articles/x", "f": "Rock 
 assert A.da_scartare({"u": "https://news.google.com/rss/articles/x", "f": "journalarta.com"}, esclusi)
 assert not A.da_scartare({"u": "https://www.reuters.com/x", "f": "Reuters"}, esclusi)
 print("OK", len(voci), "voci")
+
+# Date mancanti: mai l'ora di raccolta spacciata per pubblicazione.
+from datetime import datetime as _dt, timezone as _tz
+A.scarica = lambda url, headers=None: (
+    '<?xml version="1.0"?><rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel><title>p</title>'
+    '<item><title>Episode 12: AI inference economics</title><link>https://pod.example/12</link></item>'
+    f'<item><title>Episode 11: GPU supply chains</title><link>https://pod.example/11</link><atom:updated>{_dt.fromtimestamp(ORA - 7200, _tz.utc).isoformat()}</atom:updated></item>'
+    f'<item><title>Episode 10: training clusters</title><link>https://pod.example/10</link><pubDate>{formatdate(ORA - 3600)}</pubDate></item>'
+    '</channel></rss>').encode()
+pod = {"id": "pod", "nome": "Pod", "url": "https://pod.example/rss", "cat": "podcast"}
+vecchio_orologio = A.ora_utc
+A.ora_utc = lambda: _dt.fromtimestamp(ORA, _tz.utc)
+_, r1, err, _ = A.raccogli_fonte(pod, cfg)
+assert not err, err
+q = {v["t"][:10]: v for v in r1}
+assert q["Episode 12"]["tq"] == "vista" and q["Episode 12"]["ts"] == int(ORA), "senza data: ora di raccolta dichiarata"
+assert q["Episode 11"]["tq"] == "agg" and q["Episode 11"]["ts"] == int(ORA - 7200), "solo aggiornamento: dichiarato"
+assert "tq" not in q["Episode 10"] and q["Episode 10"]["ts"] == int(ORA - 3600), "data di pubblicazione vera"
+# run successivo, un'ora dopo: la voce senza data tiene la prima ora vista, non quella del nuovo run
+A.ora_utc = lambda: _dt.fromtimestamp(ORA + 3600, _tz.utc)
+_, r2, _, _ = A.raccogli_fonte(pod, cfg)
+legacy = dict(q["Episode 12"])
+legacy.pop("tq")  # voce pubblicata prima della correzione, senza tq
+f2 = {v["t"][:10]: v for v in A.fondi(r2, [legacy, q["Episode 11"], q["Episode 10"]])}
+assert f2["Episode 12"]["ts"] == int(ORA) and f2["Episode 12"]["tq"] == "vista", "prima ora vista e tq anche sulla voce vecchia"
+# la fonte aggiunge poi la data vera: sostituisce l'ora di raccolta
+vero = dict(r2[0], ts=int(ORA - 600))
+vero.pop("tq")
+f3 = {v["t"][:10]: v for v in A.fondi([vero], list(f2.values()))}
+assert f3["Episode 12"]["ts"] == int(ORA - 600) and "tq" not in f3["Episode 12"], "data vera arrivata dopo"
+A.ora_utc = vecchio_orologio
+print("OK date mancanti")

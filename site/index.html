@@ -827,7 +827,7 @@ function htmlVoce(v) {
   return `<article class="voce${st.lette.has(v.id) ? " letta" : ""}" style="--cc:${col}" data-id="${id}">
     <div class="corpo">
     <div class="meta">${nuova ? '<span class="nuovo" title="nuova dall\'ultima visita"></span>' : ""}<span class="cat">${esc(NOME[v.c] || v.c)}</span>
-      <span class="fonte${v.p && !v.ul ? " pri" : ""}">${esc(v.fl || v.f)}</span>${v.pw && !v.ul ? lucchetto : ""}${v.ul ? '<span class="gratis">gratis</span>' : ""}<span>· ${fa(v.ts)}</span></div>
+      <span class="fonte${v.p && !v.ul ? " pri" : ""}">${esc(v.fl || v.f)}</span>${v.pw && !v.ul ? lucchetto : ""}${v.ul ? '<span class="gratis">gratis</span>' : ""}<span${v.tq ? ` title="${v.tq === "agg" ? "La fonte indica solo la data di aggiornamento" : "La fonte non indica la data: è l'ora in cui il Radar l'ha raccolta"}"` : ""}>· ${v.tq === "vista" ? "vista " : v.tq === "agg" ? "agg. " : ""}${fa(v.ts)}</span></div>
     <div class="tit"><a class="tl" href="${esc(urlOk(link(v)))}" target="_blank" rel="noopener">${esc(v.t)}</a></div>
     ${v.s ? `<div class="snip">${esc(v.s)}</div>` : ""}
     <div class="riga">${v.k.map(k => `<button class="tk${wt.has(k) ? " mio" : ""}" data-vai-tk="${esc(k)}">${esc(k)}</button>`).join("")}${alt}
@@ -1013,7 +1013,7 @@ function renderImpostazioni() {
   const prova = st.feed?.voci.find(v => v.img && v.s) || st.feed?.voci[0];
   const nasc = [...st.nasc.cat.map(x => ["cat", x, NOME[x] || x, "categoria"]), ...st.nasc.fonti.map(x => ["fonti", x, x, "fonte"])];
   $("imp-c").innerHTML = `<div class="imp-top"><button class="btn" data-azione="esci-imp" aria-label="Chiudi le impostazioni">← Indietro</button><h1 class="v-tit">Impostazioni</h1></div>
-  <p class="nota">Versione dell'app: <b>v16</b> · feed del ${st.feed?.agg ? new Date(st.feed.agg).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" }) : "–"}</p>
+  <p class="nota">Versione dell'app: <b>v17</b> · feed del ${st.feed?.agg ? new Date(st.feed.agg).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" }) : "–"}</p>
   <p class="nota">Tutto resta su questo dispositivo: niente account, nessun dato inviato. Su un altro telefono usa Esporta e Importa.</p>
   <div class="imp"><h2>Aspetto</h2>
     <div class="campo"><div class="lab">Tema</div>${seg("tema", [["scuro", "Scuro"], ["nero", "Nero OLED"], ["chiaro", "Chiaro"], ["sistema", "Auto"]])}</div>

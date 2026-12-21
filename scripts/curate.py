@@ -266,7 +266,8 @@ def componi_widget(seg: dict | None, feed: dict, adesso: float) -> dict:
         app=SITO, app_segnali=SITO + "#notizie/segnali", app_settori=SITO + "#notizie/settori", app_notizie=SITO + "#notizie/feed",
         segnali=segnali, settori=con_sintesi,
         notizie=[dict(id=v["id"], t=v["t"], u=v.get("ul") or v["u"], f=v.get("fl") or v["f"], ts=v["ts"], c=v["c"],
-                      k=v.get("k", []), pw=1 if v.get("pw") and not v.get("ul") else 0) for v in primarie],
+                      k=v.get("k", []), pw=1 if v.get("pw") and not v.get("ul") else 0,
+                      **({"tq": v["tq"]} if v.get("tq") else {})) for v in primarie],
         categorie=[dict(c=c, nome=CAT_NOMI.get(c, c), n=n) for c, n in sorted(conta.items(), key=lambda x: -x[1])],
         totale_24h=len(giorno),
     )

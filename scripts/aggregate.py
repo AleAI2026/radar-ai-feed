@@ -210,8 +210,14 @@ def leggi_rss(fonte: dict) -> list[dict]:
         raise ValueError(f"nessuna voce, feed non valido: {d.get('bozo_exception')}")
     voci = []
     for e in d.entries[:80]:
-        tsrc = e.get("published_parsed") or e.get("updated_parsed")
-        ts = calendar.timegm(tsrc) if tsrc else int(time.time())
+        # Data di pubblicazione; se manca, quella di aggiornamento (tq="agg"); se mancano entrambe,
+        # nessuna data (ts None): raccogli_fonte usa l'ora di raccolta e lo dichiara (tq="vista").
+        if e.get("published_parsed"):
+            ts, tq = calendar.timegm(e["published_parsed"]), None
+        elif e.get("updated_parsed"):
+            ts, tq = calendar.timegm(e["updated_parsed"]), "agg"
+        else:
+            ts, tq = None, "vista"
         titolo = e.get("title", "")
         nome = fonte["nome"]
         if fonte.get("gnews"):
@@ -224,7 +230,7 @@ def leggi_rss(fonte: dict) -> list[dict]:
         else:
             dominio = urlsplit(e.get("link", "")).netloc
         voci.append(dict(titolo=titolo, url=link_voce(e, d), testo=e.get("summary", ""),
-                         ts=ts, fonte_nome=nome, dominio=dominio.removeprefix("www."),
+                         ts=ts, tq=tq, fonte_nome=nome, dominio=dominio.removeprefix("www."),
                          img="" if fonte.get("gnews") else immagine_voce(e, d)))  # Google News non ha immagini vere
     return voci
 
@@ -236,13 +242,16 @@ def raccogli_fonte(fonte: dict, cfg: dict) -> tuple[str, list[dict], str | None,
         grezze = leggi_rss(fonte)
     except Exception as exc:  # una fonte che cade non deve fermare le altre
         return fonte["id"], [], f"{type(exc).__name__}: {str(exc)[:160]}", {}
-    info = dict(grezze=len(grezze), recente=max((v["ts"] for v in grezze), default=None),
+    info = dict(grezze=len(grezze), recente=max((v["ts"] for v in grezze if v["ts"]), default=None),
                 vecchie=0, scartate=0, filtro=0, incomplete=0)
     scartate = tuple(cfg["fonti_scartate"])
     primarie = {s.lower() for s in cfg["testate_primarie"]}
     limite = ora_utc().timestamp() - giorni(fonte["cat"]) * 86400
     out = []
+    raccolta = int(ora_utc().timestamp())
     for v in grezze:
+        if v["ts"] is None:
+            v["ts"] = raccolta  # ora di raccolta al posto di una data che la fonte non da'
         if not v["titolo"] or not v["url"] or v["ts"] > time.time() + 3600:
             info["incomplete"] += 1
             continue
@@ -268,6 +277,8 @@ def raccogli_fonte(fonte: dict, cfg: dict) -> tuple[str, list[dict], str | None,
             ts=v["ts"],
             p=1 if primaria else 0,
         )
+        if v.get("tq"):
+            voce["tq"] = v["tq"]
         if v.get("img"):
             voce["img"] = v["img"]
         out.append(voce)
@@ -481,8 +492,19 @@ def fondi(nuove: list[dict], vecchie: list[dict]) -> list[dict]:
         v = {**v, "_pw": pw}
         tenute.append(v)
         per_id[v["id"]] = v
+    # Qualita' della data dalla raccolta corrente: una data vera arrivata dopo sostituisce l'ora di raccolta;
+    # una voce gia' pubblicata senza tq (prima di questa correzione) prende il tq attuale e tiene la prima ora vista.
+    dal_run = {v["id"]: v for v in nuove}
     for v in tenute:
         v.pop("_pw", None)
+        n = dal_run.get(v["id"])
+        if not n or n is v:
+            continue
+        if not n.get("tq") and v.get("tq"):
+            v["ts"] = n["ts"]
+            v.pop("tq")
+        elif n.get("tq") and not v.get("tq"):
+            v["tq"] = n["tq"]
     tenute.sort(key=lambda v: -v["ts"])
     return tenute[:MAX_VOCI]
 
@@ -615,7 +637,8 @@ def main() -> int:
                errori={k: v for k, v in stato.items() if isinstance(v, str)}, gn_ultimi=gn_ultimi, voci=voci)
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     Path(args.out).write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    print(f"voci={len(voci)} nuove={len(nuove)} fonti_ok={ok}/{len(stato)} con_immagine={sum(1 for v in voci if v.get('img'))}")
+    print(f"voci={len(voci)} nuove={len(nuove)} fonti_ok={ok}/{len(stato)} con_immagine={sum(1 for v in voci if v.get('img'))}"
+          f" senza_data={sum(1 for v in voci if v.get('tq') == 'vista')} solo_aggiornamento={sum(1 for v in voci if v.get('tq') == 'agg')}")
     for k, v in stato.items():
         i = dettagli[k]
         if i.get("saltata"):
